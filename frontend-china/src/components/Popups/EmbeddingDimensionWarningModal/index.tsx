@@ -30,7 +30,7 @@ function EmbeddingDimensionWarningModal({
 
   const handleProceed = async () => {
     if (!pendingEmbeddingModel) {
-      showErrorToast('No embedding model selected');
+      showErrorToast('未选择嵌入模型');
       return;
     }
 
@@ -49,7 +49,7 @@ function EmbeddingDimensionWarningModal({
       setIsSuccess(true);
     } catch (error) {
       console.error('Error changing embedding model:', error);
-      showErrorToast('Failed to change embedding model. Please try again.');
+      showErrorToast('更改嵌入模型失败。请重试。');
     } finally {
       setIsProcessing(false);
     }
@@ -68,7 +68,7 @@ function EmbeddingDimensionWarningModal({
       onClose();
     } catch (error) {
       console.error('Error reverting embedding model:', error);
-      showErrorToast('Failed to revert embedding model. Please try again.');
+      showErrorToast('恢复嵌入模型失败。请重试。');
     }
   };
 
@@ -86,37 +86,34 @@ function EmbeddingDimensionWarningModal({
       }}
     >
       <Dialog.Header htmlAttributes={{ id: 'embedding-dimension-warning-dialog' }}>
-        {isSuccess ? 'Embedding Model Changed Successfully' : 'Important: Update Your Embedding Model'}
+        {isSuccess ? '嵌入模型已成功更改' : '重要：更新您的嵌入模型'}
       </Dialog.Header>
       <Dialog.Content className='n-flex n-flex-col n-gap-token-4'>
         <div className='n-flex n-flex-col n-gap-token-3'>
           <Typography variant='body-medium'>
-            You're switching to a new embedding model, which uses a different method to understand your documents.
+            您正在切换到新的嵌入模型，该模型使用不同的方法来理解您的文档。
           </Typography>
           <div className='n-flex n-flex-col n-gap-token-2'>
             <Typography variant='body-medium'>
-              Previous Model Dimension: <strong>{dbDimension}</strong>
+              当前模型维度：<strong>{dbDimension}</strong>
             </Typography>
             <Typography variant='body-medium'>
-              New Model Dimension: <strong>{selectedDimension}</strong>
+              新模型维度：<strong>{selectedDimension}</strong>
             </Typography>
           </div>
           <Typography variant='body-medium'>
-            To make sure everything works correctly with the new model, two steps are needed:
+            为确保新模型正常工作，需要进行两个步骤：
           </Typography>
           <div className='n-bg-palette-neutral-bg-weak n-p-token-4 n-rounded'>
             <ol className='n-list-decimal n-ml-token-6 n-flex n-flex-col n-gap-token-3'>
               <li>
                 <Typography variant='body-medium'>
-                  <strong>Database Index Update:</strong> Clicking <strong>"Update Index"</strong> will automatically
-                  update your database's vector index for the new model.
+                  <strong>更新数据库索引：</strong>点击<strong>「更新索引」</strong>将自动更新数据库的向量索引以匹配新模型。
                 </Typography>
               </li>
               <li>
                 <Typography variant='body-medium'>
-                  <strong>Reprocess Your Files:</strong> After the index is updated, you must <strong>manually</strong>{' '}
-                  re-process all your previously processed files again. This step ensures your documents are compatible
-                  with the new model.
+                  <strong>重新处理文件：</strong>索引更新后，您必须<strong>手动</strong>重新处理之前处理过的所有文件。此步骤可确保您的文档与新模型兼容。
                 </Typography>
               </li>
             </ol>
@@ -124,41 +121,41 @@ function EmbeddingDimensionWarningModal({
           <Banner
             type='warning'
             name='Warning Banner'
-            description='Skipping the file reprocessing step will lead to errors and incorrect results.'
+            description='跳过文件重新处理步骤将导致错误和不正确的结果。'
             usage='inline'
           />
         </div>
       </Dialog.Content>
       <Dialog.Actions>
         <ButtonWithToolTip
-          text='Open GitHub to create a new issue for support'
+          text='打开 GitHub 创建新问题以获取支持'
           label='Contact Team'
           onClick={handleContactTeam}
           size='medium'
           fill='outlined'
           disabled={isProcessing}
         >
-          Contact Team
+          联系团队
         </ButtonWithToolTip>
         <ButtonWithToolTip
-          text='Cancel the embedding model change'
+          text='取消嵌入模型更改'
           label='Cancel'
           onClick={onClose}
           size='medium'
           fill='outlined'
           disabled={isProcessing}
         >
-          Cancel
+          取消
         </ButtonWithToolTip>
         <ButtonWithToolTip
-          text='Update the vector index to match the new embedding dimension'
+          text='更新向量索引以匹配新的嵌入维度'
           label='Update Index'
           onClick={handleProceed}
           size='medium'
           loading={isProcessing}
           disabled={isProcessing}
         >
-          <strong>Update Index</strong>
+          <strong>更新索引</strong>
         </ButtonWithToolTip>
       </Dialog.Actions>
     </Dialog>

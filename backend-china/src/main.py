@@ -36,7 +36,8 @@ from src.make_relationships import (
 from src.shared.common_fn import (
     check_url_source, create_gcs_bucket_folder_name_hashed, create_graph_database_connection,
     delete_uploaded_local_file, fetch_public_url, get_chunk_and_graphDocument, get_value_from_env,
-    handle_backticks_nodes_relationship_id_type, last_url_segment, save_graphDocuments_in_neo4j, track_token_usage
+    handle_backticks_nodes_relationship_id_type, last_url_segment, normalize_neo4j_uri,
+    save_graphDocuments_in_neo4j, track_token_usage
 )
 from src.shared.constants import (
     DELETE_ENTITIES_AND_START_FROM_BEGINNING, QUERY_TO_DELETE_EXISTING_ENTITIES,
@@ -320,6 +321,7 @@ def create_source_node_graph_url_wikipedia(graph, params):
 async def extract_graph_from_file_local_file(credentials, params, merged_file_path):
 
   logging.info(f'Process file name :{params.file_name} from local file system')
+  logging.info(f'File path: {merged_file_path}')
   if params.retry_condition in ["", None] or params.retry_condition not in [DELETE_ENTITIES_AND_START_FROM_BEGINNING, START_FROM_LAST_PROCESSED_POSITION]:
     if GCS_FILE_CACHE:
       folder_name = create_gcs_bucket_folder_name_hashed(credentials.uri, params.file_name)
@@ -740,7 +742,7 @@ def get_chunkId_chunkDoc_list(graph, file_name, pages, token_chunk_size, chunk_o
 def get_source_list_from_graph(credentials):
   
   logging.info("Get existing files list from graph")
-  graph = Neo4jGraph(url=credentials.uri, database=credentials.database, username=credentials.userName, password=credentials.password)
+  graph = Neo4jGraph(url=normalize_neo4j_uri(credentials.uri), database=credentials.database, username=credentials.userName, password=credentials.password)
   graph_DB_dataAccess = graphDBdataAccess(graph)
   result = graph_DB_dataAccess.get_source_list()
   if not graph._driver._closed:

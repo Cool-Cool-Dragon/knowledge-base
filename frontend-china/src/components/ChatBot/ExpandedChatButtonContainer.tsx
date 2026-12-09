@@ -38,7 +38,7 @@ const ExpandedChatButtonContainer: React.FC<IconProps> = ({ closeChatBot, delete
         </div>
         <IconButtonWithToolTip
           text={tooltips.clearChat}
-          aria-label='Remove chat history'
+          aria-label='清除对话历史'
           clean
           onClick={deleteOnClick}
           disabled={messages.length === 1}

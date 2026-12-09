@@ -1,6 +1,7 @@
 import os
 from langchain_neo4j import Neo4jGraph
 import logging
+from src.shared.common_fn import normalize_neo4j_uri
 
 def reset_all_users_monthly_tokens():
     """
@@ -33,7 +34,7 @@ def reset_all_users_monthly_tokens():
         return
     try:
         graph = Neo4jGraph(
-            url=uri,
+            url=normalize_neo4j_uri(uri),
             username=username,
             password=password,
             database=database,

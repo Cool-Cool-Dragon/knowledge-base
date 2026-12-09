@@ -57,9 +57,10 @@ ALLOWED_FRONTEND_ORIGINS = get_value_from_env("ALLOWED_FRONTEND_ORIGINS", "*", s
 
 def sanitize_filename(filename: str) -> str:
     """Sanitize a filename to prevent directory traversal."""
+    filename = filename.strip()                              # trim leading/trailing whitespace
     filename = os.path.basename(filename)
     filename = os.path.normpath(filename)
-    filename = filename.replace("\x00", "").strip()           # drop null bytes
+    filename = filename.replace("\x00", "")
     if not filename or filename in (".", "..") or "/" in filename or "\\" in filename:
         raise ValueError("Invalid file name")
     return filename

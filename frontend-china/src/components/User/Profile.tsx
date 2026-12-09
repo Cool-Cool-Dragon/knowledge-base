@@ -23,7 +23,7 @@ export default function Profile() {
     };
 
     if (!effectiveCreds?.uri && !effectiveCreds?.email) {
-      setTokenError('User credentials not available');
+      setTokenError('用户凭证不可用');
       return;
     }
     setIsLoadingTokens(true);
@@ -34,11 +34,11 @@ export default function Profile() {
         setTokenLimits(limits);
         setTokenError(null);
       } else {
-        setTokenError('Failed to fetch token limits');
+        setTokenError('获取 Token 限制失败');
         setTokenLimits(null);
       }
     } catch (error) {
-      setTokenError('Error loading token limits');
+      setTokenError('加载 Token 限制出错');
       setTokenLimits(null);
     } finally {
       setIsLoadingTokens(false);
@@ -56,38 +56,38 @@ export default function Profile() {
 
     const getDailyTokensTitle = () => {
       if (isLoadingTokens) {
-        return 'Daily Tokens Used: Loading...';
+        return '当日已用 Tokens：加载中...';
       }
       if (!connectionStatus) {
-        return 'Daily Tokens Used: No DB connection';
+        return '当日已用 Tokens：无数据库连接';
       }
       if (tokenError) {
-        return 'Daily Tokens Used: N/A';
+        return '当日已用 Tokens：N/A';
       }
       const used = tokenLimits?.daily_used.toLocaleString() ?? 'N/A';
       if (isNeo4j) {
-        return `Daily Tokens Used: ${used}`;
+        return `当日已用 Tokens：${used}`;
       }
       const limit = tokenLimits?.daily_limit.toLocaleString() ?? 'N/A';
-      return `Daily Tokens Used: ${used} / ${limit}`;
+      return `当日已用 Tokens：${used} / ${limit}`;
     };
 
     const getMonthlyTokensTitle = () => {
       if (isLoadingTokens) {
-        return 'Monthly Tokens: Loading...';
+        return '当月 Tokens：加载中...';
       }
       if (!connectionStatus) {
-        return 'Monthly Tokens Used: No DB connection';
+        return '当月已用 Tokens：无数据库连接';
       }
       if (tokenError) {
-        return 'Monthly Tokens Used: N/A';
+        return '当月已用 Tokens：N/A';
       }
       const used = tokenLimits?.monthly_used.toLocaleString() ?? 'N/A';
       if (isNeo4j) {
-        return `Monthly Tokens Used: ${used}`;
+        return `当月已用 Tokens：${used}`;
       }
       const limit = tokenLimits?.monthly_limit.toLocaleString() ?? 'N/A';
-      return `Monthly Tokens Used: ${used} / ${limit}`;
+      return `当月已用 Tokens：${used} / ${limit}`;
     };
 
     const tokenItems = [
@@ -102,7 +102,7 @@ export default function Profile() {
         disabled: true,
       },
       {
-        title: 'Get Latest Usage',
+        title: '获取最新用量',
         onClick: () => {
           fetchTokenLimits();
         },
@@ -128,7 +128,7 @@ export default function Profile() {
 
     if (exhausted) {
       items.push({
-        title: 'Request for token limit',
+        title: '申请提高 Token 限额',
         onClick: () => {
           window.open('mailto:llm-graph-builder@neo4j.com', '_blank');
         },
@@ -139,7 +139,7 @@ export default function Profile() {
     return [
       ...items,
       {
-        title: 'Logout',
+        title: '退出登录',
         onClick: () => {
           localStorage.clear();
           logout({ logoutParams: { returnTo: `${window.location.origin}/readonly` } });

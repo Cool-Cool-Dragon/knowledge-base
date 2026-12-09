@@ -1,6 +1,7 @@
 import logging
 from langchain_core.documents import Document
 from langchain_openai import ChatOpenAI
+from langchain_groq import ChatGroq
 from langchain_experimental.graph_transformers.diffbot import DiffbotGraphTransformer
 from langchain_neo4j import LLMGraphTransformer
 from langchain_experimental.graph_transformers.llm import _Graph
@@ -10,6 +11,18 @@ from src.shared.llm_graph_builder_exception import LLMGraphBuilderException
 import re
 from langchain_core.callbacks.manager import CallbackManager
 from src.shared.common_fn import UniversalTokenUsageHandler,get_value_from_env
+
+def _parse_max_tokens(env_value: str, default: int = 8192) -> int:
+    """Parse optional max_tokens from env value. Format: '...,max_tokens'. Returns int."""
+    parts = env_value.split(",")
+    last = parts[-1].strip().lower()
+    if last.startswith("max_tokens="):
+        try:
+            return int(last.split("=", 1)[1])
+        except (ValueError, IndexError):
+            pass
+    return default
+
 
 def get_llm(model: str):
     """Retrieve the specified language model based on the model name."""
@@ -21,41 +34,48 @@ def get_llm(model: str):
         err = f"Environment variable '{env_key}' is not defined as per format or missing"
         logging.error(err)
         raise Exception(err)
-    
+
     logging.info("Model: {}".format(env_key))
     callback_handler = UniversalTokenUsageHandler()
     callback_manager = CallbackManager([callback_handler])
+    max_tokens = _parse_max_tokens(env_value)
     try:
         if "QWEN" in model:
             # Alibaba DashScope (通义千问) - OpenAI-compatible API
-            model_name, api_endpoint, api_key = env_value.split(",")
+            parts = [p.strip() for p in env_value.split(",")]
+            model_name, api_endpoint, api_key = parts[0], parts[1], parts[2]
             llm = ChatOpenAI(
                 api_key=api_key,
                 base_url=api_endpoint,
                 model=model_name,
                 temperature=0,
+                max_tokens=max_tokens,
                 callbacks=callback_manager,
             )
 
         elif "DEEPSEEK" in model:
             # DeepSeek - OpenAI-compatible API
-            model_name, api_endpoint, api_key = env_value.split(",")
+            parts = [p.strip() for p in env_value.split(",")]
+            model_name, api_endpoint, api_key = parts[0], parts[1], parts[2]
             llm = ChatOpenAI(
                 api_key=api_key,
                 base_url=api_endpoint,
                 model=model_name,
                 temperature=0,
+                max_tokens=max_tokens,
                 callbacks=callback_manager,
             )
 
         elif "SPARK" in model:
             # iFlyTek Spark (讯飞星火) - OpenAI-compatible API
-            model_name, api_endpoint, api_key = env_value.split(",")
+            parts = [p.strip() for p in env_value.split(",")]
+            model_name, api_endpoint, api_key = parts[0], parts[1], parts[2]
             llm = ChatOpenAI(
                 api_key=api_key,
                 base_url=api_endpoint,
                 model=model_name,
                 temperature=0,
+                max_tokens=max_tokens,
                 callbacks=callback_manager,
             )
 
@@ -69,12 +89,14 @@ def get_llm(model: str):
 
         else:
             # 通用 OpenAI-兼容 API 兜底
-            model_name, api_endpoint, api_key = env_value.split(",")
+            parts = [p.strip() for p in env_value.split(",")]
+            model_name, api_endpoint, api_key = parts[0], parts[1], parts[2]
             llm = ChatOpenAI(
                 api_key=api_key,
                 base_url=api_endpoint,
                 model=model_name,
                 temperature=0,
+                max_tokens=max_tokens,
                 callbacks=callback_manager,
             )
     except Exception as e:
@@ -131,7 +153,7 @@ def get_chunk_id_as_doc_metadata(chunkId_chunkDoc_list):
       
 
 async def get_graph_document_list(
-    llm, combined_chunk_document_list, allowedNodes, allowedRelationship,callback_handler, additional_instructions=None
+    llm, combined_chunk_document_list, allowedNodes, allowedRelationship, callback_handler, additional_instructions=None, retry_count=0
 ):
     if additional_instructions:
         additional_instructions = sanitize_additional_instruction(additional_instructions)
@@ -147,16 +169,15 @@ async def get_graph_document_list(
             except Exception:
                 supports_structured_output = False
             if supports_structured_output and not isinstance(llm, ChatGroq):
-                logging.info("LLM supports structured output; including descriptions in graph")
-                node_properties = ["description"]
-                relationship_properties = ["description"]
+                node_properties = False
+                relationship_properties = False
                 ignore_tool_usage = False
             else:
-                logging.info("LLM does not support structured output; excluding descriptions in graph") 
+                logging.info("LLM does not support structured output; excluding descriptions in graph")
                 node_properties = False
                 relationship_properties = False
                 ignore_tool_usage = True
-            
+
             llm_transformer = LLMGraphTransformer(
                 llm=llm,
                 node_properties=node_properties,
@@ -164,16 +185,36 @@ async def get_graph_document_list(
                 allowed_nodes=allowedNodes,
                 allowed_relationships=allowedRelationship,
                 ignore_tool_usage=ignore_tool_usage,
-                additional_instructions=ADDITIONAL_INSTRUCTIONS+ (additional_instructions if additional_instructions else "")
+                additional_instructions=ADDITIONAL_INSTRUCTIONS + (additional_instructions if additional_instructions else "")
             )
-        
-        if isinstance(llm,DiffbotGraphTransformer):
+
+        if isinstance(llm, DiffbotGraphTransformer):
             graph_document_list = llm_transformer.convert_to_graph_documents(combined_chunk_document_list)
         else:
             graph_document_list = await llm_transformer.aconvert_to_graph_documents(combined_chunk_document_list)
     except Exception as e:
-       logging.error(f"Error in graph transformation: {e}", exc_info=True)
-       raise LLMGraphBuilderException(f"Graph transformation failed: {str(e)}")
+        logging.error(f"Error in graph transformation: {e}", exc_info=True)
+        err_str = str(e)
+        if ("length limit was reached" in err_str or "Could not parse response content as the length" in err_str):
+            # If multiple chunks, split them in half and retry recursively
+            if len(combined_chunk_document_list) > 1 and retry_count < 3:
+                mid = len(combined_chunk_document_list) // 2
+                logging.warning(
+                    f"Response truncated (retry {retry_count + 1}), splitting {len(combined_chunk_document_list)} docs into 2"
+                )
+                left = await get_graph_document_list(
+                    llm, combined_chunk_document_list[:mid], allowedNodes, allowedRelationship,
+                    callback_handler, additional_instructions, retry_count + 1
+                )
+                right = await get_graph_document_list(
+                    llm, combined_chunk_document_list[mid:], allowedNodes, allowedRelationship,
+                    callback_handler, additional_instructions, retry_count + 1
+                )
+                return left[0] + right[0], left[1] + right[1]
+            if retry_count >= 3:
+                logging.error("Max retries reached for graph transformation. Skipping this chunk set.")
+                return [], 0
+        raise LLMGraphBuilderException(f"Graph transformation failed: {str(e)}")
     finally:
         try:
             if callback_handler:
@@ -188,43 +229,25 @@ async def get_graph_from_llm(model, chunkId_chunkDoc_list, allowedNodes, allowed
    try:
        llm, model_name,callback_handler = get_llm(model)
        logging.info(f"Using model: {model_name}")
-    
+
+       if chunks_to_combine is None or chunks_to_combine < 1:
+           chunks_to_combine = 1
+
        combined_chunk_document_list = get_combined_chunks(chunkId_chunkDoc_list, chunks_to_combine)
        logging.info(f"Combined {len(combined_chunk_document_list)} chunks")
-    
-       if allowedNodes:
-           allowed_nodes = [node.strip() for node in allowedNodes.split(',') if node.strip()]
-       else:
-           allowed_nodes = []
-       logging.info(f"Allowed nodes: {allowed_nodes}")
-    
-       allowed_relationships = []
-       if allowedRelationship:
-           items = [item.strip() for item in allowedRelationship.split(',') if item.strip()]
-           if len(items) % 3 != 0:
-               raise LLMGraphBuilderException("allowedRelationship must be a multiple of 3 (source, relationship, target)")
-           for i in range(0, len(items), 3):
-               source, relation, target = items[i:i + 3]
-               if source not in allowed_nodes or target not in allowed_nodes:
-                   raise LLMGraphBuilderException(
-                       f"Invalid relationship ({source}, {relation}, {target}): "
-                       f"source or target not in allowedNodes"
-                   )
-               allowed_relationships.append((source, relation, target))
-           logging.info(f"Allowed relationships: {allowed_relationships}")
-       else:
-           logging.info("No allowed relationships provided")
 
-       graph_document_list,token_usage = await get_graph_document_list(
+       graph_document_list, token_usage = await get_graph_document_list(
            llm,
            combined_chunk_document_list,
-           allowed_nodes,
-           allowed_relationships,
+           allowedNodes,
+           allowedRelationship,
            callback_handler,
            additional_instructions,
        )
        logging.info(f"Generated {len(graph_document_list)} graph documents")
        return graph_document_list, token_usage
+   except LLMGraphBuilderException:
+       raise
    except Exception as e:
        logging.error(f"Error in get_graph_from_llm: {e}", exc_info=True)
        raise LLMGraphBuilderException(f"Error in getting graph from llm: {e}")

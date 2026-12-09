@@ -1,7 +1,7 @@
 import logging
 from neo4j import time 
 from neo4j import GraphDatabase
-from src.shared.common_fn import get_value_from_env
+from src.shared.common_fn import get_value_from_env, normalize_neo4j_uri
 import json
 
 from src.shared.constants import GRAPH_CHUNK_LIMIT,GRAPH_QUERY,CHUNK_TEXT_QUERY,COUNT_CHUNKS_QUERY,SCHEMA_VISUALIZATION_QUERY
@@ -23,15 +23,17 @@ def get_graphDB_driver(credentials):
 
         enable_user_agent = get_value_from_env("ENABLE_USER_AGENT", "False", "bool")
         if enable_user_agent:
+            normalized_uri = normalize_neo4j_uri(credentials.uri)
             driver = GraphDatabase.driver(
-                credentials.uri,
+                normalized_uri,
                 auth=(username, password),
                 database=database,
                 user_agent=get_value_from_env("USER_AGENT", "LLM-Graph-Builder")
             )
         else:
+            normalized_uri = normalize_neo4j_uri(credentials.uri)
             driver = GraphDatabase.driver(
-                credentials.uri,
+                normalized_uri,
                 auth=(username, password),
                 database=database
             )

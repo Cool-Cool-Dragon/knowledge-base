@@ -4,7 +4,7 @@ from src.llm import get_llm
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser 
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from src.shared.common_fn import get_value_from_env
+from src.shared.common_fn import get_value_from_env, normalize_neo4j_uri
 from src.shared.common_fn import load_embedding_model,track_token_usage
 from src.shared.llm_graph_builder_exception import LLMGraphBuilderException
 
@@ -199,7 +199,7 @@ def get_gds_driver(uri, username, password, database):
             password= get_value_from_env('NEO4J_PASSWORD')
             
         gds = GraphDataScience(
-            endpoint=uri,
+            endpoint=normalize_neo4j_uri(uri),
             auth=(username, password),
             database=database
         )

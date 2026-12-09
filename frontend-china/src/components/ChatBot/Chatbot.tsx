@@ -333,7 +333,10 @@ const Chatbot: FC<ChatbotProps> = (props) => {
   };
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const scrollContainer = document.getElementById('chatScrollContainer');
+    if (scrollContainer) {
+      scrollContainer.scrollTop = scrollContainer.scrollHeight;
+    }
   };
   useEffect(() => {
     scrollToBottom();
@@ -434,7 +437,8 @@ const Chatbot: FC<ChatbotProps> = (props) => {
         </div>
       )}
       <div
-        className={`flex! overflow-y-auto pb-12 min-w-full pl-5 pr-5 chatBotContainer ${
+        id='chatScrollContainer'
+        className={`flex! flex-1 min-h-0 overflow-y-auto pb-12 min-w-full pl-5 pr-5 chatBotContainer ${
           isChatOnly
             ? 'min-h-[calc(100dvh-var(--header-height)-56px)] max-h-[calc(100dvh-var(--header-height)-56px)]'
             : ''

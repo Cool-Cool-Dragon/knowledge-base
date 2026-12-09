@@ -270,7 +270,7 @@ def get_chunk_and_graphDocument(graph_document_list, chunkId_chunkDoc_list):
 
 # Global Neo4j driver pool cache: key -> (driver, ref_count)
 # Key is a hashable tuple (uri, database) to share connection pool across users with same DB
-_neo4j_driver_cache: dict = {}
+_neo4j_driver_cache: dict = {}  # type: ignore[assignment]
 _neo4j_driver_lock = RLock()
 
 
@@ -281,21 +281,28 @@ class _PooledNeo4jGraph(Neo4jGraph):
         pass
 
 
+def normalize_neo4j_uri(uri: str) -> str:
+    """Convert neo4j:// URIs to bolt:// to avoid Driver 6.x routing issues with Neo4j 5.x servers."""
+    if not uri.startswith(("bolt://", "bolt+s://")):
+        uri = uri.replace("neo4j://", "bolt://", 1)
+    return uri
+
+
 def _driver_cache_key(credentials) -> tuple:
     """Generate a unique key for driver caching based on database identity."""
     return (credentials.uri, credentials.database or "neo4j")
 
 
 def create_graph_database_connection(credentials):
+    normalized_uri = normalize_neo4j_uri(credentials.uri)
     key = _driver_cache_key(credentials)
     with _neo4j_driver_lock:
         if key in _neo4j_driver_cache:
             driver, _ = _neo4j_driver_cache[key]
         else:
-            auth = (credentials.userName, credentials.password)
             driver = GraphDatabase.driver(
-                credentials.uri,
-                auth=auth,
+                normalized_uri,
+                auth=(credentials.userName, credentials.password),
                 max_connection_pool_size=50,
                 connection_acquisition_timeout=300,
                 keep_alive=True,
@@ -357,6 +364,8 @@ def load_embedding_model(embedding_provider: str, embedding_model_name: str):
             "BAAI/bge-base-zh-v1.5": 768,
             "bge-m3": 1024,
             "BAAI/bge-m3": 1024,
+            "Qwen/Qwen3-Embedding-0.6B": 1024,
+            "qwen3-embedding-0.6b": 1024,
         },
         "qwen": {
             "text-embedding-v3": 1024,
@@ -814,13 +823,19 @@ def get_remaining_token_limits(email: str, uri: str) -> dict:
             "monthly_used": monthly_tokens_used,
         }
     except Exception as e:
-        logging.error(
-            "Error in get_remaining_token_limits for identity %s: %s",
+        logging.warning(
+            "Unable to fetch token limits for identity %s: %s",
             email or uri,
             e,
-            exc_info=True,
         )
-        raise
+        return {
+            "daily_remaining": None,
+            "monthly_remaining": None,
+            "daily_limit": None,
+            "monthly_limit": None,
+            "daily_used": None,
+            "monthly_used": None,
+        }
 
 def get_user_embedding_model(email: str, uri: str) -> dict:
     """

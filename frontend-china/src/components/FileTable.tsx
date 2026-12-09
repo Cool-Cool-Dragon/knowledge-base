@@ -124,8 +124,8 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
               isDisabled={processingcheck}
               htmlAttributes={{
                 title: processingcheck
-                  ? `Files are still processing please select individual checkbox for deletion`
-                  : 'select all rows on current page for deletion',
+                  ? `文件正在处理中，请选择单个复选框进行删除`
+                  : '选择当前页所有行进行删除',
               }}
             />
           );
@@ -212,9 +212,9 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
                   <IconButton
                     size='medium'
                     htmlAttributes={{
-                      title: 'cancel the processing job',
+                      title: '取消处理任务',
                     }}
-                    ariaLabel='cancel job button'
+                    ariaLabel='取消任务按钮'
                     isClean
                     isDisabled={info.row.original.processingStatus}
                     onClick={() => {
@@ -246,9 +246,9 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
                   <IconButton
                     size='medium'
                     htmlAttributes={{
-                      title: 'cancel the processing job',
+                      title: '取消处理任务',
                     }}
-                    ariaLabel='cancel job button'
+                    ariaLabel='取消任务按钮'
                     isClean={true}
                     isDisabled={info.row.original.processingStatus}
                     onClick={() => {
@@ -354,7 +354,7 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
                 <Typography variant='body-medium'>
                   <StatusIndicator type='danger' />
                 </Typography>
-                <Typography variant='body-medium'> NA</Typography>
+                <Typography variant='body-medium'> 不可用</Typography>
               </div>
             );
           }
@@ -736,7 +736,7 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
           console.error('Failed to refresh token limits:', error);
         });
         if (!res.data) {
-          throw new Error('Please check backend connection');
+          throw new Error('请检查后端连接');
         }
         const stringified = waitingQueue.reduce((accu, f) => {
           const key = f.id;
@@ -919,7 +919,7 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
         queue.clear();
         await refreshFileData();
 
-        showNormalToast(`Successfully cancelled ${queuedFileNames.length} waiting file(s)`);
+        showNormalToast(`成功取消 ${queuedFileNames.length} 个等待中的文件`);
       } else {
         throw new Error(res.data.error || '取消队列失败');
       }

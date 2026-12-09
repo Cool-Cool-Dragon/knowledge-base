@@ -4,7 +4,7 @@ import { InformationCircleIconOutline } from '@neo4j-ndl/react/icons';
 export default function NotAvailableMetric() {
   return (
     <Flex flexDirection='row' alignItems='center'>
-      <span>N.A</span>
+      <span>不可用</span>
       <Popover placement='top-middle-bottom-middle' hasAnchorPortal={true}>
         <Popover.Trigger hasButtonWrapper>
           <IconButton size='small' isClean ariaLabel='infoicon'>

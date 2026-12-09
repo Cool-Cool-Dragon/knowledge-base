@@ -147,6 +147,13 @@ export const embeddingModels: EmbeddingModelOption[] = [
     label: '本地模型 (Sentence Transformer) BAAI/bge-m3',
     value: 'sentence-transformer-BAAI/bge-m3',
   },
+  {
+    provider: 'sentence-transformer',
+    model: 'Qwen/Qwen3-Embedding-0.6B',
+    dimension: 1024,
+    label: '本地模型 (Sentence Transformer) Qwen3-Embedding-0.6B',
+    value: 'sentence-transformer-Qwen/Qwen3-Embedding-0.6B',
+  },
 ];
 export const DEFAULT_EMBEDDING_MODEL: EmbeddingModelOption = {
   provider: 'sentence-transformer',

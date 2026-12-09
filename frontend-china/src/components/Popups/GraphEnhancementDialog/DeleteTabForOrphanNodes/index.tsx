@@ -102,7 +102,7 @@ export default function DeletePopUpForOrphanNodes({
               <Checkbox
                 ariaLabel='row-checkbox'
                 onChange={row.getToggleSelectedHandler()}
-                htmlAttributes={{ title: 'Select the Row for Deletion' }}
+                htmlAttributes={{ title: '选择要删除的行' }}
                 isChecked={row.getIsSelected()}
               />
             </div>
@@ -198,7 +198,7 @@ export default function DeletePopUpForOrphanNodes({
   });
 
   const selectedFilesCheck = table.getSelectedRowModel().rows.length
-    ? `Delete Selected Nodes (${table.getSelectedRowModel().rows.length})`
+    ? `删除选中的 ${table.getSelectedRowModel().rows.length} 个节点`
     : '选择节点以删除';
 
   const onDeleteHandler = async () => {

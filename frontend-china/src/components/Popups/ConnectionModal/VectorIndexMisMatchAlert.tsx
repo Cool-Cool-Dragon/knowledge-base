@@ -26,13 +26,13 @@ export default function VectorIndexMisMatchAlert({
         <div className='whitespace-pre-wrap'>
           <Markdown>
             {isVectorIndexAlreadyExists
-              ? `**Vector Index Incompatibility** 
-The existing Neo4j vector index dimension (${userVectorIndexDimension}) is incompatible with the supported dimension (${applicationDimension}) for this application. 
-To proceed, please choose one of the following options: 
-1.**Recreate Vector Index:** Click "Re-Create Vector Index" to generate a compatible vector index. 
-2.**Use a Different Instance:** Connect to a Neo4j instance with a compatible vector index configuration  `
+              ? `**向量索引不兼容**
+现有的 Neo4j 向量索引维度（${userVectorIndexDimension}）与本应用支持的维度（${applicationDimension}）不兼容。
+要继续操作，请选择以下选项之一：
+1.**重新创建向量索引：** 点击「重新创建向量索引」以生成兼容的向量索引。
+2.**使用不同的实例：** 连接到具有兼容向量索引配置的 Neo4j 实例  `
               : chunksExists
-                ? `A vector index is essential for performing efficient similarity searches within your data. Without it, some chunks of data will be invisible to queries based on meaning and context. Creating a vector index unlocks the full potential of your data by allowing you to find related information quickly and accurately.`
+                ? `向量索引对于执行高效的相似性搜索至关重要。没有它，部分数据块将无法被基于语义的查询检索到。创建向量索引可以让您快速准确地找到相关信息，充分发挥数据的潜力。`
                 : ''}
           </Markdown>
         </div>
@@ -41,10 +41,10 @@ To proceed, please choose one of the following options:
         <ButtonWithToolTip
           text={
             userCredentials === null
-              ? 'please establish the connection before creating the index'
-              : 'creates the supported vector index'
+              ? '创建索引前请建立连接'
+              : '创建支持的向量索引'
           }
-          label='creates the supported vector index'
+          label='创建向量索引'
           placement='top'
           loading={vectorIndexLoading}
           onClick={async () => {
@@ -56,7 +56,7 @@ To proceed, please choose one of the following options:
           color='danger'
           disabled={userCredentials === null}
         >
-          {isVectorIndexAlreadyExists ? 'Re-Create Vector Index' : 'Create Vector Index'}
+          {isVectorIndexAlreadyExists ? '重新创建向量索引' : '创建向量索引'}
         </ButtonWithToolTip>
       </div>
     </Flex>

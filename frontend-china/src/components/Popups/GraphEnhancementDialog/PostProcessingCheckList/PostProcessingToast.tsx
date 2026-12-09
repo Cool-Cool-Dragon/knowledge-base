@@ -12,8 +12,8 @@ export default function PostProcessingToast({
 }) {
   return (
     <Flex flexDirection='column'>
-      <Typography variant='subheading-medium'>Some Q&A functionality will only be available afterwards</Typography>
-      <Typography variant='subheading-small'>Ongoing Post Processing Jobs</Typography>
+      <Typography variant='subheading-medium'>部分问答功能将在处理后生效</Typography>
+      <Typography variant='subheading-small'>正在进行的后处理任务</Typography>
       <SelectedJobList postProcessingTasks={postProcessingTasks} isGdsActive={isGdsActive} isSchema={isSchema} />
     </Flex>
   );

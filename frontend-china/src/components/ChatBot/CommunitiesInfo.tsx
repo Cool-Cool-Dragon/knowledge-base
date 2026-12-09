@@ -48,7 +48,7 @@ const CommunitiesInfo: FC<CommunitiesProps> = ({ loading, communities, mode }) =
                   </Flex>
                   {mode === 'global search+vector+fulltext' && community.score && (
                     <Flex flexDirection='row' gap='2'>
-                      <Typography variant='subheading-medium'>Score : </Typography>
+                      <Typography variant='subheading-medium'>评分 : </Typography>
                       <Typography variant='subheading-medium'>{community.score}</Typography>
                     </Flex>
                   )}
