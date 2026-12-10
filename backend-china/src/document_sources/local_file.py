@@ -1,7 +1,7 @@
 import logging
 from pathlib import Path
 import chardet
-from langchain_community.document_loaders import PyMuPDFLoader, UnstructuredFileLoader
+from langchain_community.document_loaders import PyMuPDFLoader, UnstructuredFileLoader, BSHTMLLoader
 from langchain_core.documents import Document
 from langchain_core.document_loaders import BaseLoader
 
@@ -35,7 +35,7 @@ def detect_encoding(file_path):
 
 def load_document_content(file_path):
     """
-    Loads document content from a file, handling PDFs and text encoding.
+    Loads document content from a file, handling PDFs, HTML, and text encoding.
 
     Args:
         file_path (str or Path): Path to the file.
@@ -49,6 +49,11 @@ def load_document_content(file_path):
     encoding_flag = False
     if file_extension == '.pdf':
         loader = PyMuPDFLoader(file_path)
+        return loader, encoding_flag
+    if file_extension in ('.html', '.htm'):
+        encoding = detect_encoding(file_path)
+        logging.info("Detected encoding for HTML file: %s", encoding)
+        loader = BSHTMLLoader(file_path, open_encoding=encoding)
         return loader, encoding_flag
     if file_extension == ".txt":
         encoding = detect_encoding(file_path)
@@ -86,7 +91,7 @@ def get_documents_from_file_by_path(file_path, file_name):
     try:
         loader, encoding_flag = load_document_content(file_path)
         file_extension = file_path.suffix.lower()
-        if file_extension == ".pdf" or (file_extension == ".txt" and encoding_flag):
+        if file_extension in (".pdf", ".html", ".htm") or (file_extension == ".txt" and encoding_flag):
             pages = loader.load()
         else:
             unstructured_pages = loader.load()

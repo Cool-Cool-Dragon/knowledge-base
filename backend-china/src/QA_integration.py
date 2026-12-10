@@ -515,6 +515,13 @@ def summarize_and_log(history, stored_messages, llm, graph=None, session_id=None
         logging.info("No messages to summarize.")
         return False
 
+    # Only summarize when message count exceeds threshold
+    # This avoids wasting LLM tokens on every single response.
+    SUMMARIZE_THRESHOLD = 10
+    if len(stored_messages) < SUMMARIZE_THRESHOLD:
+        logging.info(f"Message count ({len(stored_messages)}) below threshold ({SUMMARIZE_THRESHOLD}), skipping summarization.")
+        return False
+
     try:
         start_time = time.time()
 

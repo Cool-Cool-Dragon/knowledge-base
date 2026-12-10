@@ -370,6 +370,7 @@ def load_embedding_model(embedding_provider: str, embedding_model_name: str):
         "qwen": {
             "text-embedding-v3": 1024,
             "text-embedding-v4": 3072,
+            "Qwen3-Embedding-0.6B": 1024,
         },
         "tencent": {
             "huanxing-emb-2024-07-31": 2048,

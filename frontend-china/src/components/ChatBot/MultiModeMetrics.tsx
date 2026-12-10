@@ -69,7 +69,7 @@ export default function MultiModeMetrics({
               </Popover.Trigger>
               <Popover.Content className='p-2'>
                 <Typography variant='body-small'>
-                  确定回答在多大程度上解决了用户的问题。
+                  衡量回答是否紧扣问题。计算回答与同问题下合理回答变体在嵌入空间的平均相似度。范围 0~1，越高说明回答越切题。
                 </Typography>
               </Popover.Content>
             </Popover>
@@ -97,7 +97,7 @@ export default function MultiModeMetrics({
               </Popover.Trigger>
               <Popover.Content className='p-2'>
                 <Typography variant='body-small'>
-                  确定回答在多大程度上准确反映了所提供的信息。
+                  衡量回答是否忠实于检索到的上下文，检测模型幻觉。将回答拆分为声明，逐一验证上下文是否支持，计算被支持的声明占比。范围 0~1，越接近 1 说明回答越无编造。
                 </Typography>
               </Popover.Content>
             </Popover>
@@ -125,7 +125,7 @@ export default function MultiModeMetrics({
               </Popover.Trigger>
               <Popover.Content className='p-2'>
                 <Typography variant='body-small'>
-                  确定生成回答和检索上下文中共现的实体召回率。
+                  衡量检索上下文是否包含标准答案中的关键实体（人名、地名、术语等）。计算上下文中找到的标准答案实体数占实体总数的比例。范围 0~1，越高说明检索覆盖越全面。
                 </Typography>
               </Popover.Content>
             </Popover>
@@ -153,7 +153,7 @@ export default function MultiModeMetrics({
               </Popover.Trigger>
               <Popover.Content className='p-2'>
                 <Typography variant='body-small'>
-                  确定生成回答在多大程度上理解参考答案的含义。
+                  衡量回答与标准答案在语义空间中的相似度。使用嵌入模型将回答和标准答案编码为向量，计算余弦相似度。范围 0~1，越接近 1 说明语义越一致。
                 </Typography>
               </Popover.Content>
             </Popover>
@@ -181,7 +181,7 @@ export default function MultiModeMetrics({
               </Popover.Trigger>
               <Popover.Content className='p-2'>
                 <Typography variant='body-small'>
-                  确定生成回答与参考答案逐词匹配的程度。
+                  衡量回答与标准答案的字面重合程度（n-gram 匹配）。基于文本级别的精确匹配，语义相同但表述不同也会得低分。范围 0~1，越接近 1 说明文本重叠越多。
                 </Typography>
               </Popover.Content>
             </Popover>
@@ -235,7 +235,7 @@ export default function MultiModeMetrics({
               </Popover.Trigger>
               <Popover.Content className='p-2'>
                 <Typography variant='body-small'>
-                  确定回答在多大程度上解决了用户的问题。
+                  衡量回答是否紧扣问题。计算回答与同问题下合理回答变体在嵌入空间的平均相似度。范围 0~1，越高说明回答越切题。
                 </Typography>
               </Popover.Content>
             </Popover>
@@ -262,7 +262,7 @@ export default function MultiModeMetrics({
               </Popover.Trigger>
               <Popover.Content className='p-2'>
                 <Typography variant='body-small'>
-                  确定回答在多大程度上准确反映了所提供的信息。
+                  衡量回答是否忠实于检索到的上下文，检测模型幻觉。将回答拆分为声明，逐一验证上下文是否支持，计算被支持的声明占比。范围 0~1，越接近 1 说明回答越无编造。
                 </Typography>
               </Popover.Content>
             </Popover>
@@ -289,7 +289,7 @@ export default function MultiModeMetrics({
               </Popover.Trigger>
               <Popover.Content className='p-2'>
                 <Typography variant='body-small'>
-                  确定生成回答和检索上下文中共现的实体召回率。
+                  衡量检索上下文是否包含标准答案中的关键实体（人名、地名、术语等）。计算上下文中找到的标准答案实体数占实体总数的比例。范围 0~1，越高说明检索覆盖越全面。
                 </Typography>
               </Popover.Content>
             </Popover>
