@@ -1,28 +1,35 @@
-# Neo4j Knowledge Graph Builder
+# Neo4j 知识图谱构建器
 
-ReactJS app for building an knowledge graph using [Neo4j Needle](https://www.neo4j.design/).
-    
-## Features
-- 🚀 Responsive: Adapts to different screen sizes for optimal user experience.
-- ⚙️ Neo4j Integration: A simple example for connecting to a Neo4j database.
-- 🔐 Neo4j Auto-connect: Automatically connects to the Neo4j database if the user has a session saved (using localStorage).
-- 💻 Dropzone: To drop pdf or txt files.
-- 💻 Table : To show uploaded files and generate knowledge graph.
-- 🛠️️ Modular approach: Facilitates easy customization.
+基于 [Neo4j Needle](https://www.neo4j.design/) 设计系统的 ReactJS 应用，用于构建知识图谱。
 
+## 功能特性
 
-## Installation:
+- 🚀 响应式布局：适配不同屏幕尺寸，提供最佳用户体验。
+- ⚙️ Neo4j 集成：连接 Neo4j 数据库的简洁示例。
+- 🔐 Neo4j 自动连接：如果用户有保存的会话（使用 localStorage），自动连接 Neo4j 数据库。
+- 💻 拖拽上传：支持拖拽上传 pdf 或 txt 文件。
+- 💻 文件表格：展示已上传的文件并生成知识图谱。
+- 🛠️️ 模块化设计：便于自定义和扩展。
+
+## 安装与运行
+
 ```shell
 npm install -g yarn
 yarn i
 yarn run dev
 ```
 
-##
-Do run yarn add -- package name to get project updated with required dependencies.
+## 依赖管理
 
-29/01/2024> Latest dependency
-yarn add uuid 
-##
-Upload api url should be picked from: ports tab under codespace environment // For demo
-## What it looks like
+请运行 `yarn add <package name>` 来添加项目所需的依赖包。
+
+## 2024/01/29 最新依赖
+```
+yarn add uuid
+```
+
+## API 配置
+
+上传 API 的 URL 需要在 Codespace 环境的 ports 标签页中获取 // 用于演示
+
+## 界面预览
