@@ -1,5 +1,5 @@
 [project]
-name = "knowledge-mcp"
+name = "coolcooldragon-knowledge-mcp"
 version = "0.1.0"
 description = "Knowledge base MCP server — semantic search, graph query, and document retrieval for AI agents"
 readme = "README.md"
