@@ -143,11 +143,59 @@ def get_chunk_id_as_doc_metadata(chunkId_chunkDoc_list):
     return combined_chunk_document_list
       
 
+async def _retry_unstructured(
+    llm, combined_chunk_document_list, allowedNodes, allowedRelationship, callback_handler, additional_instructions, retry_count
+):
+    """Fallback: retry graph extraction using unstructured mode (ignore_tool_usage=True) which has node_type auto-completion."""
+    try:
+        llm_transformer = LLMGraphTransformer(
+            llm=llm,
+            node_properties=False,
+            relationship_properties=False,
+            allowed_nodes=allowedNodes,
+            allowed_relationships=allowedRelationship,
+            ignore_tool_usage=True,
+            additional_instructions=ADDITIONAL_INSTRUCTIONS + (additional_instructions if additional_instructions else "")
+        )
+        result = await llm_transformer.aconvert_to_graph_documents(combined_chunk_document_list)
+        logging.info(f"Unstructured retry succeeded: {len(result)} graph documents")
+        token_usage = 0
+        try:
+            if callback_handler:
+                usage = callback_handler.report()
+                token_usage = usage.get("total_tokens", 0)
+        except Exception:
+            pass
+        return result, token_usage
+    except Exception as retry_err:
+        logging.error(f"Unstructured retry also failed: {retry_err}", exc_info=True)
+        raise LLMGraphBuilderException(f"Graph transformation failed (both structured and unstructured): {str(retry_err)}")
+
+
 async def get_graph_document_list(
     llm, combined_chunk_document_list, allowedNodes, allowedRelationship, callback_handler, additional_instructions=None, retry_count=0
 ):
     if additional_instructions:
         additional_instructions = sanitize_additional_instruction(additional_instructions)
+
+    def _ensure_list(val):
+        if val is None or val == '' or val == '[]':
+            return None
+        if isinstance(val, list):
+            return val if val else None
+        if isinstance(val, str):
+            try:
+                import json
+                parsed = json.loads(val)
+                return parsed if isinstance(parsed, list) and parsed else None
+            except (json.JSONDecodeError, ValueError):
+                return None
+        return None
+
+    allowedNodes = _ensure_list(allowedNodes)
+    allowedRelationship = _ensure_list(allowedRelationship)
+    logging.info(f"Graph transformation params: allowedNodes={allowedNodes}, allowedRelationship={allowedRelationship}")
+
     graph_document_list = []
     token_usage = 0
     try:
@@ -180,8 +228,16 @@ async def get_graph_document_list(
     except Exception as e:
         logging.error(f"Error in graph transformation: {e}", exc_info=True)
         err_str = str(e)
+
+        # DynamicGraph validation failure (e.g. missing source_node_type) → retry with unstructured mode
+        if "source_node_type" in err_str or "target_node_type" in err_str or "validation error" in err_str.lower():
+            logging.warning("Structured output validation failed, retrying with unstructured mode")
+            return await _retry_unstructured(
+                llm, combined_chunk_document_list, allowedNodes, allowedRelationship,
+                callback_handler, additional_instructions, retry_count
+            )
+
         if ("length limit was reached" in err_str or "Could not parse response content as the length" in err_str):
-            # If multiple chunks, split them in half and retry recursively
             if len(combined_chunk_document_list) > 1 and retry_count < 3:
                 mid = len(combined_chunk_document_list) // 2
                 logging.warning(

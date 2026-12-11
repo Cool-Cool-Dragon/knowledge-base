@@ -1,159 +1,149 @@
 [
   {
-    "schema": "crime",
+    "schema": "规范结构（rule-structure）— 规范组织场景：涉及规范分类、规范条目、标签、版本、优先级等实体，适用于规范的分类管理、检索与演进",
     "triplet": [
-      "PhoneCall-CALLED->Phone",
-      "Phone-CALLER->PhoneCall",
-      "Person-CURRENT_ADDRESS->Location",
-      "Person-FAMILY_REL->Person",
-      "Person-HAS_EMAIL->Email",
-      "Person-HAS_PHONE->Phone",
-      "Location-HAS_POSTCODE->PostCode",
-      "Crime-INVESTIGATED_BY->Officer",
-      "Person-INVOLVED_IN->Crime",
-      "Person-KNOWS->Person",
-      "Person-KNOWS_LW->Person",
-      "Person-KNOWS_PHONE->Phone",
-      "Person-KNOWS_SN->Person",
-      "Location-LOCATION_IN_AREA->Area",
-      "Crime-OCCURRED_AT->Location",
-      "Person-PARTY_TO->Crime",
-      "PostCode-POSTCODE_IN_AREA->Area",
-      "Object-INVOLVED_IN->Crime",
-      "Vehicle-INVOLVED_IN->Crime"
+      "RuleCategory-CONTAINS->Rule",
+      "RuleCategory-PARENT_OF->RuleCategory",
+      "Rule-TAGGED_WITH->Tag",
+      "Rule-HAS_LEVEL->RuleLevel",
+      "Rule-HAS_VERSION->RuleVersion",
+      "Rule-SUPERSEDES->Rule",
+      "Rule-RELATED_TO->Rule"
     ]
   },
   {
-    "schema": "flights",
+    "schema": "代码示例（code-example）— 规范落地示例场景：涉及正例、反例、代码模式、反模式、检测提示等实体，适用于规范的示例化表达与 AI few-shot",
     "triplet": [
-      "Airport-HAS_ROUTE->Airport",
-      "Airport-IN_CITY->City",
-      "City-IN_COUNTRY->Country",
-      "Country-IN_REGION->Region",
-      "City-ON_CONTINENT->Continent",
-      "Country-ON_CONTINENT->Continent",
-      "Region-ON_CONTINENT->Continent"
+      "Rule-GOOD_EXAMPLE->CodeSnippet",
+      "Rule-BAD_EXAMPLE->CodeSnippet",
+      "Rule-HAS_ANTI_PATTERN->AntiPattern",
+      "AntiPattern-HAS_DETECT_HINT->DetectHint",
+      "CodeSnippet-REFACTOR_TO->CodeSnippet",
+      "AntiPattern-REFACTOR_TO->Pattern",
+      "Rule-REQUIRES->Pattern"
     ]
   },
   {
-    "schema": "healthcare",
+    "schema": "语义适用（semantic-scope）— 规范适用对象场景：涉及概念、分层、场景、命名约定、技术栈等实体，适用于规范与代码语义的映射与检索路由",
     "triplet": [
-      "Case-FALLS_UNDER->AgeGroup",
-      "Case-HAS_REACTION->Reaction",
-      "Case-RESULTED_IN->Outcome",
-      "Case-REPORTED_BY->ReportSource",
-      "Case-REGISTERED->Manufacturer",
-      "Drug-IS_PRIMARY_SUSPECT->Case",
-      "Drug-IS_SECONDARY_SUSPECT->Case",
-      "Drug-IS_CONCOMITANT->Case",
-      "Drug-IS_INTERACTING->Drug",
-      "Drug-PRESCRIBED->Therapy",
-      "Drug-RECEIVED->Manufacturer"
+      "Rule-APPLIES_TO->Layer",
+      "Rule-APPLIES_TO->Concept",
+      "Rule-APPLIES_IN->Scenario",
+      "Rule-USES_CONVENTION->NamingConvention",
+      "Concept-PART_OF->TechStack",
+      "Scenario-INVOLVES->Layer",
+      "Layer-DEPENDS_ON->Layer"
     ]
   },
   {
-    "schema": "movies",
-    "triplet": ["Actor-ACTED_IN->Movie", "Director-DIRECTED->Movie", "Movie-IN_GENRE->Genre", "User-RATED->Movie"]
-  },
-  {
-    "schema": "network",
+    "schema": "分层架构（layered-arch）— 分层职责场景：涉及 Controller、Service、Mapper、DTO、VO 等分层实体及调用边界，适用于分层架构与依赖方向分析",
     "triplet": [
-      "Application-CONNECTS->Network",
-      "Application-DEPENDS_ON->Service",
-      "Application-RUNS->Software",
-      "DataCenter-CONTAINS->Rack",
-      "DataCenter-CONTAINS->Zone",
-      "Egress-ROUTES->Network",
-      "Interface-CONNECTS->Router",
-      "Interface-CONNECTS->Switch",
-      "Machine-CONTAINS->Interface",
-      "Machine-RUNS->OS",
-      "Machine-RUNS->Process",
-      "Network-CONNECTS->Router",
-      "Network-CONNECTS->Switch",
-      "Network-EXPOSES->Port",
-      "OS-VERSION->Version",
-      "Port-EXPOSES->Service",
-      "Process-LISTENS->Port",
-      "Rack-CONTAINS->Machine",
-      "Rack-CONTAINS->Router",
-      "Rack-CONTAINS->Switch",
-      "Router-CONNECTS->Network",
-      "Router-CONNECTS->Switch",
-      "Service-DEPENDS_ON->Application",
-      "Service-EXPOSES->Port",
-      "Software-VERSION->Version",
-      "Switch-CONNECTS->Network",
-      "Switch-CONNECTS->Router",
-      "Type-HOLDS->Application",
-      "Type-HOLDS->Machine",
-      "Type-HOLDS->Service",
-      "Version-PREVIOUS->Version",
-      "Zone-CONTAINS->DataCenter"
+      "Controller-CALLS->Service",
+      "Service-CALLS->Mapper",
+      "Mapper-ACCESSES->DataSource",
+      "Controller-USES->DTO",
+      "Service-RETURNS->VO",
+      "Layer-FORBIDDEN_DEPENDS->Layer",
+      "Rule-FORBIDS->Controller"
     ]
   },
   {
-    "schema": "payments",
+    "schema": "异常与日志（exception-logging）— 错误处理与可观测场景：涉及异常类型、异常处理、日志级别等实体，适用于异常体系设计与日志规范分析",
     "triplet": [
-      "Client-HAS_EMAIL->Email",
-      "Client-HAS_PHONE->Phone",
-      "Client-HAS_SSN->SSN",
-      "Transaction-NEXT->Transaction",
-      "Client-PERFORMED->Transaction",
-      "Transaction-SENT_TO->Merchant",
-      "Transaction-RECEIVED_FROM->Client",
-      "Transaction-RECEIVED_FROM->Bank",
-      "Transaction-SENT_TO->Bank",
-      "Transaction-SENT_TO->Client",
-      "Transaction-RECEIVED_FROM->Merchant",
-      "Transaction-SENT_TO->CashOut",
-      "Transaction-RECEIVED_FROM->CashIn",
-      "Transaction-SENT_TO->CashIn",
-      "Transaction-RECEIVED_FROM->CashOut",
-      "Transaction-SENT_TO->Debit",
-      "Transaction-RECEIVED_FROM->Debit",
-      "Transaction-SENT_TO->Transfer",
-      "Transaction-RECEIVED_FROM->Transfer"
+      "ExceptionType-EXTENDS->ExceptionType",
+      "Exception-HANDLED_BY->ExceptionHandler",
+      "ExceptionHandler-RETURNS->ErrorResponse",
+      "BusinessException-EXTENDS->RuntimeException",
+      "Logger-HAS_LEVEL->LogLevel",
+      "ExceptionHandler-LOGS->Logger",
+      "Rule-FORBIDS->SwallowException"
     ]
   },
   {
-    "schema": "retail",
+    "schema": "命名与风格（naming-style）— 代码风格场景：涉及类名、方法名、常量、包名、注释等命名与格式实体，适用于代码风格统一与静态检查",
     "triplet": [
-      "Customer-ORDERS->Order",
-      "Order-PART_OF->Category",
-      "Product-PART_OF->Category",
-      "Customer-PURCHASED->Product",
-      "Supplier-SUPPLIES->Product"
+      "NamingConvention-TARGETS->Class",
+      "NamingConvention-TARGETS->Method",
+      "NamingConvention-TARGETS->Constant",
+      "NamingConvention-HAS_PATTERN->Regex",
+      "Rule-ENFORCES->NamingConvention",
+      "Class-USES_SUFFIX->ClassSuffix",
+      "Method-USES_CASE->CamelCase"
     ]
   },
   {
-    "schema": "reviews",
+    "schema": "安全（security）— 应用安全场景：涉及认证授权、输入校验、敏感数据、加密、防注入等实体，适用于安全编码规范与漏洞防护分析",
     "triplet": [
-      "User-FRIENDS->User",
-      "Business-HAS_LABEL->Label",
-      "Business-HAS_PHOTO->Photo",
-      "Business-IN_CATEGORY->Category",
-      "Business-IN_CITY->City",
-      "User-REVIEWS->Business",
-      "Business-SIMILAR->Business",
-      "User-WROTE->Review",
-      "User-WROTE_TIP->Review"
+      "Rule-FORBIDS->AntiPattern",
+      "Rule-REQUIRES->Pattern",
+      "Auth-ENFORCED_BY->SecurityFilter",
+      "Input-VALIDATED_BY->Validator",
+      "Secret-STORED_IN->KeyStore",
+      "SensitiveField-REQUIRES->Masking",
+      "Query-REQUIRES->ParamBinding"
     ]
   },
   {
-    "schema": "social",
+    "schema": "并发（concurrency）— 多线程与事务场景：涉及线程、线程池、锁、同步器、事务等实体，适用于并发安全与事务边界分析",
     "triplet": [
-      "User-FOLLOWS->User",
-      "User-POSTS->Post",
-      "Post-CONTAINS->Link",
-      "Post-TAGS->Tag",
-      "Post-MENTIONS->User",
-      "User-REPLY_TO->Post",
-      "User-REPOST->Post"
+      "ThreadPoolExecutor-HAS_PARAM->CorePoolSize",
+      "ThreadPoolExecutor-USES->RejectedExecutionHandler",
+      "Lock-IMPLEMENTED_BY->ReentrantLock",
+      "AtomicClass-USES->CAS",
+      "Rule-FORBIDS->NewThreadInService",
+      "Transactional-MANAGED_BY->TransactionManager",
+      "Transactional-HAS_PROPAGATION->Propagation"
     ]
   },
   {
-    "schema": "stackoverflow",
+    "schema": "反增熵（anti-entropy）— 代码腐化治理场景：涉及重复代码、圈复杂度、依赖方向、技术债等实体，适用于代码质量治理与复杂度控制",
+    "triplet": [
+      "Smell-DETECTED_BY->DetectHint",
+      "Smell-REFACTOR_TO->Refactoring",
+      "Rule-FORBIDS->DuplicateCode",
+      "Rule-LIMITS->CyclomaticComplexity",
+      "Module-FORBIDDEN_DEPENDS->Module",
+      "TechnicalDebt-TRACKED_BY->Rule",
+      "TechnicalDebt-REFACTORED_BY->Refactoring"
+    ]
+  },
+  {
+    "schema": "重构（refactoring）— 结构调整场景：涉及坏味道、重构手法、提取/内联/搬移等操作，适用于渐进式改造与代码结构优化",
+    "triplet": [
+      "Smell-REFACTOR_TO->Refactoring",
+      "Refactoring-IMPLEMENTED_BY->Pattern",
+      "Refactoring-PRESERVES->Behavior",
+      "Refactoring-REQUIRES->TestCoverage",
+      "Method-EXTRACTED_TO->Method",
+      "Class-MOVED_TO->Package",
+      "Class-RENAMED_TO->Class"
+    ]
+  },
+  {
+    "schema": "性能与接口（performance-api）— 性能与接口设计场景：涉及查询、缓存、批处理、响应封装、幂等等实体，适用于接口规范与性能优化分析",
+    "triplet": [
+      "Rule-FORBIDS->NPlusOneQuery",
+      "Rule-REQUIRES->Caching",
+      "Query-BATCHED_BY->BatchExecutor",
+      "Controller-RETURNS->UnifiedResponse",
+      "Api-REQUIRES->Idempotency",
+      "Api-VERSIONED_BY->Version"
+    ]
+  },
+  {
+    "schema": "AI 检索与执行（ai-retrieval）— 知识消费场景：涉及 MCP 工具、Skill、Hook、自检闭环等实体，适用于知识库在 Claude Code 中的接入与执行链路",
+    "triplet": [
+      "MCPServer-EXPOSES->Tool",
+      "Tool-QUERIES->Rule",
+      "Skill-TRIGGERS->MCPServer",
+      "Hook-INVOKES->CheckAPI",
+      "CheckAPI-RETURNS->Violation",
+      "Violation-REFERENCES->Rule",
+      "Scenario-ROUTES_TO->Tool"
+    ]
+  },
+  {
+    "schema": "技术问答（stackoverflow）— 技术社区场景：涉及用户、问题、回答、标签等实体，适用于知识共享与专家发现",
     "triplet": [
       "User-ANSWERED->Question",
       "User-POSTED->Question",

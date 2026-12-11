@@ -422,16 +422,8 @@ async def chat_bot(
 ):
     """Run QA chat bot on the graph database."""
     logging.info(f"QA_RAG called at {datetime.now()}")
-    logging.info(f"Chat credentials: uri={credentials.uri}, userName={credentials.userName}, password={'SET' if credentials.password else 'NONE'}, database={credentials.database}")
     qa_rag_start_time = time.time()
     try:
-        # If credentials are missing (backendApi mode), load from .env
-        if not credentials.userName or not credentials.password:
-            logging.info("Credentials missing from request, loading from .env (backendApi mode)")
-            credentials.userName = get_value_from_env("NEO4J_USERNAME")
-            credentials.password = get_value_from_env("NEO4J_PASSWORD")
-            credentials.database = credentials.database or get_value_from_env("NEO4J_DATABASE")
-
         if mode == "graph":
             graph = create_graph_database_connection(credentials)
             # Force refresh of schema for graph mode

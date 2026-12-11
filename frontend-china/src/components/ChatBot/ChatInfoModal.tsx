@@ -8,6 +8,7 @@ import {
   Banner,
   useMediaQuery,
   IconButton,
+  Button,
 } from '@neo4j-ndl/react';
 import { DocumentDuplicateIconOutline, ClipboardDocumentCheckIconOutline } from '@neo4j-ndl/react/icons';
 import '../../styling/info.css';
@@ -24,9 +25,13 @@ import CommunitiesInfo from './CommunitiesInfo';
 import { chatModeReadableLables, llms } from '../../utils/Constants';
 import { Relationship } from '@neo4j-nvl/base';
 import MetricsTab from './MetricsTab';
-import { Stack } from '@mui/material';
+import { Stack, TextField } from '@mui/material';
 import { capitalizeWithUnderscore, getNodes } from '../../utils/Utils';
 import MultiModeMetrics from './MultiModeMetrics';
+import MetricsCheckbox from './MetricsCheckbox';
+import { getChatMetrics } from '../../services/GetRagasMetric';
+import getAdditionalMetrics from '../../services/AdditionalMetrics';
+import { multimodelmetric } from '../../types';
 
 
 const ChatInfoModal: React.FC<chatInfoMessage> = ({
@@ -40,6 +45,9 @@ const ChatInfoModal: React.FC<chatInfoMessage> = ({
   graphonly_entities,
   error,
   entities_ids,
+  metricquestion,
+  metricanswer,
+  metriccontexts,
   metricmodel,
   nodes,
   chunks,
@@ -57,6 +65,8 @@ const ChatInfoModal: React.FC<chatInfoMessage> = ({
   saveChatRelationships,
   saveCommunities,
   saveInfoEntitites,
+  saveMetrics,
+  saveMultimodemetrics,
   toggleInfoLoading,
   toggleMetricsLoading,
 }) => {
@@ -80,6 +90,9 @@ const ChatInfoModal: React.FC<chatInfoMessage> = ({
   const [showMetricsTable] = useState<boolean>(Boolean(metricDetails));
   const [showMultiModeMetrics] = useState<boolean>(Boolean(multiModelMetrics.length));
   const [multiModeError, _setMultiModeError] = useState<string>('');
+  const [enableReference, setEnableReference] = useState<boolean>(false);
+  const [reference, setReference] = useState<string>('');
+
   const actions: React.ComponentProps<typeof IconButton<'button'>>[] = useMemo(
     () => [
       {
@@ -102,6 +115,76 @@ const ChatInfoModal: React.FC<chatInfoMessage> = ({
     ],
     [copiedText, cypher_query]
   );
+
+  const handleGenerateMetrics = async () => {
+    if (metricsLoading) return;
+    toggleMetricsLoading();
+    _setMultiModeError('');
+    try {
+      const modes = activeChatmodes ? Object.keys(activeChatmodes) : [];
+      const questions: string[] = [];
+      const contexts: string[] = [];
+      const answers: string[] = [];
+
+      if (isMultiModes && activeChatmodes) {
+        for (const modeKey of modes) {
+          const m = activeChatmodes[modeKey];
+          questions.push(m.message?.split('\n')[0] ?? metricquestion ?? '');
+          contexts.push(m.metric_contexts ?? '');
+          answers.push(m.message ?? metricanswer ?? '');
+        }
+      } else {
+        questions.push(metricquestion ?? '');
+        contexts.push(metriccontexts ?? '');
+        answers.push(metricanswer ?? '');
+      }
+
+      const question = questions.join('\n');
+      const context = contexts;
+      const answer = answers;
+
+      if (enableReference && reference.trim()) {
+        const additionalResponse = await getAdditionalMetrics(
+          question, context, answer, reference, metricmodel, modes
+        );
+        const additionalData = additionalResponse?.data?.data;
+        if (additionalData) {
+          const additionalMetrics: multimodelmetric[] = Object.entries(additionalData).map(
+            ([key, value]: [string, any]) => ({
+              ...value,
+              mode: key,
+            })
+          );
+          saveMultimodemetrics([...multiModelMetrics, ...additionalMetrics]);
+        }
+      }
+
+      const response = await getChatMetrics(question, context, answer, metricmodel, modes);
+      if (response.data?.status === 'Failed') {
+        _setMultiModeError(response.data?.error ?? '评估失败');
+        saveMetrics({ error: response.data?.error ?? '评估失败' });
+      } else {
+        const data = response.data?.data;
+        if (data) {
+          if (isMultiModes) {
+            const metrics: multimodelmetric[] = Object.entries(data).map(
+              ([modeKey, modeData]: [string, any]) => ({
+                ...modeData,
+                mode: modeKey,
+              })
+            );
+            saveMultimodemetrics(metrics);
+          } else {
+            saveMetrics(data as any);
+          }
+        }
+      }
+    } catch (e: unknown) {
+      _setMultiModeError(e instanceof Error ? e.message : '评估请求失败');
+    } finally {
+      toggleMetricsLoading();
+    }
+  };
 
   useEffect(() => {
     const abortcontroller = new AbortController();
@@ -271,7 +354,38 @@ const ChatInfoModal: React.FC<chatInfoMessage> = ({
                   <span className='font-bold'>约 20 秒</span> 的时间，稍后将显示详细评分。
                 </Typography>
               </Box>
+              <MetricsCheckbox
+                enableReference={enableReference}
+                toggleReferenceVisibility={() => setEnableReference(!enableReference)}
+                isDisabled={metricsLoading}
+              />
+              {enableReference && (
+                <TextField
+                  placeholder='提供参考答案以获取更高指标（如语义相似度、ROUGE 等）'
+                  value={reference}
+                  onChange={(e) => setReference(e.target.value)}
+                  rows={3}
+                  fullWidth
+                  disabled={metricsLoading}
+                  multiline
+                />
+              )}
+              <Flex justifyContent='center'>
+                <Button
+                  onClick={handleGenerateMetrics}
+                  isDisabled={metricsLoading || !metricanswer}
+                  size='medium'
+                  type='button'
+                >
+                  {metricsLoading ? '评估中...' : '生成评估指标'}
+                </Button>
+              </Flex>
             </Stack>
+            {multiModeError && (
+              <Banner type='danger' usage='inline'>
+                {multiModeError}
+              </Banner>
+            )}
             {showMultiModeMetrics && isMultiModes && (
               <MultiModeMetrics
                 error={multiModeError}

@@ -71,6 +71,15 @@ import React from 'react';
 
 let onlyfortheFirstRender = true;
 
+const statusLabels: Record<string, string> = {
+  Completed: '已完成',
+  Processing: '处理中',
+  Failed: '失败',
+  New: '新建',
+  Uploading: '上传中',
+  'Ready to Reprocess': '待重新处理',
+};
+
 const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, ref) => {
   const { connectionStatus, setConnectionStatus, onInspect, onRetry, onChunkView } = props;
   const { filesData, setFilesData, model, rowSelection, setRowSelection, setSelectedRows, setProcessedCount, queue } =
@@ -181,7 +190,7 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
                 <div>
                   <StatusIndicator type={statusCheck(info.getValue())} />
                 </div>
-                <div>{info.getValue()}</div>
+                <div>{statusLabels[info.getValue() as string] || info.getValue()}</div>
                 {(info.getValue() === 'Completed' || info.getValue() === 'Failed' || info.getValue() === 'Cancelled') &&
                   !isReadOnlyUser && (
                     <span className='mx-1'>

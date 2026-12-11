@@ -376,7 +376,7 @@ export default function NewEntityExtractionSetting({
             >
               <Menu.Item
                 title={
-                  <TooltipWrapper hasButtonWrapper={true} placement='right' tooltip={tooltips.predinedSchema}>
+                  <TooltipWrapper hasButtonWrapper={false} placement='right' tooltip={tooltips.predinedSchema}>
                     预定义模式
                   </TooltipWrapper>
                 }
@@ -384,7 +384,7 @@ export default function NewEntityExtractionSetting({
               />
               <Menu.Item
                 title={
-                  <TooltipWrapper hasButtonWrapper={true} placement='right' tooltip={tooltips.useExistingSchema}>
+                  <TooltipWrapper hasButtonWrapper={false} placement='right' tooltip={tooltips.useExistingSchema}>
                     加载已有模式
                   </TooltipWrapper>
                 }
@@ -392,7 +392,7 @@ export default function NewEntityExtractionSetting({
               />
               <Menu.Item
                 title={
-                  <TooltipWrapper hasButtonWrapper={true} placement='right' tooltip={tooltips.createSchema}>
+                  <TooltipWrapper hasButtonWrapper={false} placement='right' tooltip={tooltips.createSchema}>
                     从文本获取模式
                   </TooltipWrapper>
                 }
@@ -400,7 +400,7 @@ export default function NewEntityExtractionSetting({
               />
               <Menu.Item
                 title={
-                  <TooltipWrapper hasButtonWrapper={true} placement='right' tooltip={tooltips.createSchema}>
+                  <TooltipWrapper hasButtonWrapper={false} placement='right' tooltip={tooltips.createSchema}>
                     数据导入器 JSON
                   </TooltipWrapper>
                 }

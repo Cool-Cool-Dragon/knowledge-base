@@ -1,5 +1,7 @@
 import base64
 import binascii
+import logging
+import os
 from pydantic import BaseModel, Field
 from typing import Optional, Dict
 from fastapi import Form, HTTPException, Request
@@ -80,6 +82,14 @@ async def get_neo4j_credentials(
             "database": database
         }
 
+    # Fallback to .env when credentials are missing (backendApi mode)
+    if not userName or not decoded_password:
+        logging.info("Credentials missing from request, loading from .env")
+        uri = uri or os.getenv("NEO4J_URI")
+        userName = userName or os.getenv("NEO4J_USERNAME")
+        decoded_password = decoded_password or os.getenv("NEO4J_PASSWORD")
+        database = database or os.getenv("NEO4J_DATABASE")
+
     return Neo4jCredentials(
         uri=uri,
         userName=userName,
@@ -112,9 +122,12 @@ async def get_neo4j_credentials_from_session(
     token_email = getattr(request.state, "token_email", None)
     
     if not token_email:
-        raise HTTPException(
-            status_code=401,
-            detail="Authentication required. No user email found in token."
+        return Neo4jCredentials(
+            uri=os.getenv("NEO4J_URI"),
+            userName=os.getenv("NEO4J_USERNAME"),
+            password=os.getenv("NEO4J_PASSWORD"),
+            database=os.getenv("NEO4J_DATABASE"),
+            email=None
         )
     
     # Get credentials from server-side cache

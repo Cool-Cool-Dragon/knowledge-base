@@ -1,4 +1,5 @@
 import logging
+import re
 from pathlib import Path
 import chardet
 from langchain_community.document_loaders import PyMuPDFLoader, UnstructuredFileLoader, BSHTMLLoader
@@ -53,7 +54,20 @@ def load_document_content(file_path):
     if file_extension in ('.html', '.htm'):
         encoding = detect_encoding(file_path)
         logging.info("Detected encoding for HTML file: %s", encoding)
-        loader = BSHTMLLoader(file_path, open_encoding=encoding)
+        try:
+            from bs4 import BeautifulSoup
+            with open(file_path, 'r', encoding=encoding, errors='replace') as f:
+                soup = BeautifulSoup(f.read(), 'html.parser')
+            for tag in soup(['script', 'style', 'nav', 'footer', 'header', 'noscript']):
+                tag.decompose()
+            text = soup.get_text(separator='\n', strip=True)
+            text = re.sub(r'\n{3,}', '\n\n', text).strip()
+            if not text:
+                raise ValueError("No text content found in HTML file")
+            logging.info("Extracted %d characters from HTML file", len(text))
+            loader = ListLoader([Document(page_content=text, metadata={"source": str(file_path)})])
+        except ImportError:
+            loader = BSHTMLLoader(file_path, open_encoding=encoding)
         return loader, encoding_flag
     if file_extension == ".txt":
         encoding = detect_encoding(file_path)
