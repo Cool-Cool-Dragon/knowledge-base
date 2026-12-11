@@ -42,7 +42,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: release-dists
-          path: dist/
+          path: knowledge-mcp/dist/
 
   pypi-publish:
     runs-on: ubuntu-latest
@@ -57,7 +57,7 @@ jobs:
     environment:
       name: pypi
       # OPTIONAL: uncomment and update to include your PyPI project URL in the deployment status:
-      url: https://pypi.org/project/knowledge-mcp/${{ github.event.release.name }}
+      url: https://pypi.org/project/knowledge-mcp/
 
     steps:
       - name: Retrieve release distributions

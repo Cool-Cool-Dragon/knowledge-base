@@ -141,4 +141,4 @@ Vector indexes expected: `vector` (on Chunk.embedding), `keyword` (fulltext on C
 
 ## License
 
-MIT
+Apache 2.0
