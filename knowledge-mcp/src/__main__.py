@@ -27,7 +27,6 @@ def main():
                         choices=["stdio", "sse", "http"])
     parser.add_argument("--host", default=os.getenv("MCP_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=int(os.getenv("MCP_PORT", "8100")))
-    parser.add_argument("--read-only", action="store_true", help="Disable write tools")
 
     args = parser.parse_args()
     asyncio.run(run_server(
@@ -42,7 +41,6 @@ def main():
         transport=args.transport,
         host=args.host,
         port=args.port,
-        read_only=args.read_only,
     ))
 
 

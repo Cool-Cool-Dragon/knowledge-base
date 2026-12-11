@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from typing import Optional
 
 from fastmcp.server import FastMCP
@@ -55,7 +56,6 @@ def create_server(
     driver: AsyncDriver,
     database: str,
     embedder: BaseEmbedder,
-    read_only: bool = False,
 ) -> FastMCP:
     mcp = FastMCP("knowledge-mcp", stateless_http=True)
     kb = KnowledgeBase(driver, database, embedder)
@@ -266,6 +266,8 @@ def create_server(
     ) -> str:
         """Search for entities in the knowledge graph by name."""
         if label:
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", label):
+                return "Error: invalid label name"
             cypher = f"""
             MATCH (n:{label})
             WHERE toLower(n.id) CONTAINS toLower($name)
@@ -299,7 +301,7 @@ def create_server(
         cypher = """
         MATCH (n:__Entity__ {id: $entity_id})
         OPTIONAL MATCH (n)-[r]->(m)
-        WITH collect({from: n.id, rel: type(r), to: m.id, labels: labels(m)}) AS outgoing
+        WITH n, collect({from: n.id, rel: type(r), to: m.id, labels: labels(m)}) AS outgoing
         OPTIONAL MATCH (m2)-[r2]->(n)
         WITH outgoing + collect({from: m2.id, rel: type(r2), to: n.id, labels: labels(n)}) AS all_rels
         UNWIND all_rels AS rel
@@ -385,14 +387,13 @@ async def run_server(
     transport: str = "stdio",
     host: str = "127.0.0.1",
     port: int = 8100,
-    read_only: bool = False,
 ):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 
     from .embedding import create_embedder
     embedder = create_embedder(embedding_provider, embedding_model, embedding_api_base, embedding_api_key)
     driver = AsyncGraphDatabase.driver(db_url, auth=(username, password))
-    mcp = create_server(driver, database, embedder, read_only)
+    mcp = create_server(driver, database, embedder)
 
     match transport:
         case "stdio":

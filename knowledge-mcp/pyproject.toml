@@ -3,13 +3,20 @@ name = "knowledge-mcp"
 version = "0.1.0"
 description = "Knowledge base MCP server — semantic search, graph query, and document retrieval for AI agents"
 readme = "README.md"
-license = "MIT"
+license = "Apache-2.0"
 requires-python = ">=3.10"
 authors = [{name = "CoolCoolDragon"}]
 keywords = ["mcp", "neo4j", "knowledge-graph", "rag", "semantic-search", "claude"]
 classifiers = [
     "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Database",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
@@ -30,6 +37,8 @@ knowledge-mcp = "src.__main__:main"
 
 [project.urls]
 Homepage = "https://github.com/cool-cool-dragon/knowledge-base"
+Repository = "https://github.com/cool-cool-dragon/knowledge-base"
+Issues = "https://github.com/cool-cool-dragon/knowledge-base/issues"
 
 [build-system]
 requires = ["hatchling"]
