@@ -594,19 +594,6 @@ const Content: React.FC<ContentProps> = ({
     }
   }, [filesData, queue]);
 
-  const handleOpenGraphClick = () => {
-    const bloomUrl = import.meta.env.VITE_BLOOM_URL;
-    let finalUrl = bloomUrl;
-    if (userCredentials?.database && userCredentials.uri && userCredentials.userName) {
-      const uriCoded = userCredentials.uri.replace(/:\d+$/, '');
-      const connectURL = `${uriCoded.split('//')[0]}//${userCredentials.userName}@${uriCoded.split('//')[1]}:${
-        userCredentials.port ?? '7687'
-      }`;
-      const encodedURL = encodeURIComponent(connectURL);
-      finalUrl = bloomUrl?.replace('{CONNECT_URL}', encodedURL);
-    }
-    window.open(finalUrl, '_blank');
-  };
 
   const handleGraphView = () => {
     setOpenGraphView(true);
@@ -1119,11 +1106,6 @@ const Content: React.FC<ContentProps> = ({
                 }}
               >
                 <Menu.Item title='图谱模式' onClick={handleSchemaView} isDisabled={!connectionStatus} />
-                <Menu.Item
-                  title='在 Neo4j 中探索图谱'
-                  onClick={handleOpenGraphClick}
-                  isDisabled={!filesData.some((f) => f?.status === 'Completed')}
-                />
               </Menu.Items>
             </Menu>
           </Flex>
