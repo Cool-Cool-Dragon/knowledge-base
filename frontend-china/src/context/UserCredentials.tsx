@@ -21,10 +21,6 @@ export const UserConnection = createContext<ContextProps>({
   setErrorMessage: () => null,
   showDisconnectButton: false,
   setShowDisconnectButton: () => null,
-  isGCSActive: false,
-  setIsGCSActive: () => null,
-  //  chunksToBeProces: 50,
-  // setChunksToBeProces: () => null,
 });
 export const useCredentials = () => {
   const userCredentials = useContext(UserConnection);
@@ -38,8 +34,6 @@ const UserCredentialsWrapper: FunctionComponent<Props> = (props) => {
   const [isBackendConnected, setIsBackendConnected] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [showDisconnectButton, setShowDisconnectButton] = useState<boolean>(false);
-  const [isGCSActive, setIsGCSActive] = useState<boolean>(false);
-  // const [chunksToBeProces, setChunksToBeProces] = useState<number>(50);
   const value = {
     userCredentials,
     setUserCredentials,
@@ -55,10 +49,6 @@ const UserCredentialsWrapper: FunctionComponent<Props> = (props) => {
     setErrorMessage,
     showDisconnectButton,
     setShowDisconnectButton,
-    isGCSActive,
-    setIsGCSActive,
-    // chunksToBeProces,
-    // setChunksToBeProces,
   };
   const { pathname } = useLocation();
   useEffect(() => {

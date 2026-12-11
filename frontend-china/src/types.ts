@@ -17,12 +17,9 @@ export interface CustomFileBase extends Partial<globalThis.File> {
   fileSource: string;
   sourceUrl?: string;
   wikiQuery?: string;
-  gcsBucket?: string;
-  gcsBucketFolder?: string;
   errorMessage?: string;
   uploadProgress?: number;
   processingStatus?: boolean;
-  googleProjectId?: string;
   language?: string;
   processingProgress?: number;
   accessToken?: string;
@@ -67,7 +64,6 @@ export interface SourceNode extends Omit<CustomFileBase, 'relationshipsCount' | 
   url?: string;
   awsAccessKeyId?: string;
   uploadprogress?: number;
-  gcsProjectId?: string;
   processed_chunk?: number;
   total_chunks?: number;
   retry_condition?: string;
@@ -80,14 +76,10 @@ export type ExtractParams = Pick<CustomFile, 'wikiQuery' | 'model' | 'sourceUrl'
   file?: File;
   aws_access_key_id?: string | null;
   aws_secret_access_key?: string | null;
-  gcs_bucket_name?: string;
-  gcs_bucket_folder?: string;
-  gcs_blob_filename?: string;
   source_type?: string;
   file_name?: string;
   allowedNodes?: string[];
   allowedRelationship?: string[];
-  gcs_project_id?: string;
   retry_condition: string;
   additional_instructions?: string;
 } & { [key: string]: any };
@@ -119,14 +111,6 @@ export interface DataComponentProps {
   isDisabled?: boolean;
 }
 
-export interface S3ModalProps {
-  hideModal: () => void;
-  open: boolean;
-}
-export interface GCSModalProps extends Omit<S3ModalProps, ''> {
-  openGCSModal: () => void;
-}
-
 export interface SideNavProps {
   isExpanded: boolean;
   position: 'left' | 'right';
@@ -137,19 +121,13 @@ export interface SideNavProps {
   setIsRightExpanded?: Dispatch<SetStateAction<boolean>>;
   messages?: Messages[];
   clearHistoryData?: boolean;
-  toggles3Modal: () => void;
-  toggleGCSModal: () => void;
   toggleGenericModal: () => void;
   setIsleftExpanded?: Dispatch<SetStateAction<boolean>>;
 }
 
 export interface DrawerProps {
   isExpanded: boolean;
-  shows3Modal: boolean;
-  showGCSModal: boolean;
   showGenericModal: boolean;
-  toggleS3Modal: () => void;
-  toggleGCSModal: () => void;
   toggleGenericModal: () => void;
 }
 
@@ -271,8 +249,6 @@ export type ChatbotProps = {
   isChatOnly?: boolean;
   isDeleteChatLoading: boolean;
 };
-export interface WikipediaModalTypes extends Omit<S3ModalProps, ''> {}
-
 export interface GraphViewModalProps {
   open: boolean;
   inspectedName?: string;
@@ -302,10 +278,7 @@ export interface fileName {
   fileName: string;
   fileSize: number;
   url: string;
-  gcsBucketName?: string;
-  gcsBucketFolder?: string;
   status?: string;
-  gcsProjectId: string;
   language?: string;
 }
 export interface URLSCAN_RESPONSE {
@@ -359,10 +332,7 @@ export interface ScanProps {
   accessKey?: string;
   secretKey?: string;
   wikiquery?: string;
-  gcs_bucket_name?: string;
-  gcs_bucket_folder?: string;
   source_type?: string;
-  gcs_project_id?: string;
   access_token?: string;
 }
 export type alertStateType = {
@@ -784,8 +754,6 @@ export interface ContextProps {
   setErrorMessage: Dispatch<SetStateAction<string>>;
   showDisconnectButton: boolean;
   setShowDisconnectButton: Dispatch<SetStateAction<boolean>>;
-  isGCSActive: boolean;
-  setIsGCSActive: Dispatch<SetStateAction<boolean>>;
   // chunksToBeProces: number;
   // setChunksToBeProces: Dispatch<SetStateAction<number>>;
 }

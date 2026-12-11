@@ -28,15 +28,6 @@ const urlScanAPI = async (props: ScanProps, userCredentials: UserCredentials) =>
     if (props?.secretKey?.length) {
       formData.append('aws_secret_access_key', props?.secretKey);
     }
-    if (props?.gcs_bucket_name) {
-      formData.append('gcs_bucket_name', props.gcs_bucket_name);
-    }
-    if (props?.gcs_bucket_folder) {
-      formData.append('gcs_bucket_folder', props.gcs_bucket_folder);
-    }
-    if (props?.gcs_project_id) {
-      formData.append('gcs_project_id', props.gcs_project_id);
-    }
     if (props?.access_token) {
       formData.append('access_token', props.access_token);
     }

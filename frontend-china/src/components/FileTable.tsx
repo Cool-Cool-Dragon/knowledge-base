@@ -779,11 +779,8 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
                   id: !waitingFile ? uuidv4() : waitingFile.id,
                   sourceUrl: item?.url != 'None' && item?.url != '' ? item.url : '',
                   fileSource: item?.fileSource ?? 'None',
-                  gcsBucket: item?.gcsBucket,
-                  gcsBucketFolder: item?.gcsBucketFolder,
                   errorMessage: item?.errorMessage,
                   uploadProgress: item?.uploadprogress ?? 0,
-                  googleProjectId: item?.gcsProjectId,
                   language: item?.language ?? '',
                   processingProgress:
                     item?.processed_chunk != undefined &&

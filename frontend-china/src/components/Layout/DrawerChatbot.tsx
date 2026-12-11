@@ -8,7 +8,7 @@ import { useCredentials } from '../../context/UserCredentials';
 
 const DrawerChatbot: React.FC<DrawerChatbotProps> = ({ isExpanded, clearHistoryData, messages, connectionStatus }) => {
   const { setMessages, isDeleteChatLoading } = useMessageContext();
-  const { setUserCredentials, setIsGCSActive, setGdsActive, setIsReadOnlyUser } = useCredentials();
+  const { setUserCredentials, setGdsActive, setIsReadOnlyUser } = useCredentials();
   const location = useLocation();
 
   useEffect(() => {
@@ -25,7 +25,6 @@ const DrawerChatbot: React.FC<DrawerChatbotProps> = ({ isExpanded, clearHistoryD
         Object.keys(location.state).length > 1
       ) {
         setUserCredentials(location.state.credential);
-        setIsGCSActive(location.state.isGCSActive);
         setGdsActive(location.state.isgdsActive);
         setIsReadOnlyUser(location.state.isReadOnlyUser);
       }

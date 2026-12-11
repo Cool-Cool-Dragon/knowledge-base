@@ -20,8 +20,6 @@ import { APP_SOURCES, tooltips } from '../../utils/Constants';
 import ChatModeToggle from '../ChatBot/ChatModeToggle';
 import { RiChatSettingsLine } from 'react-icons/ri';
 import { IconButtonWithToolTip } from '../UI/IconButtonToolTip';
-import GCSButton from '../DataSources/GCS/GCSButton';
-import S3Component from '../DataSources/AWS/S3Bucket';
 import WebButton from '../DataSources/Web/WebButton';
 import DropZoneForSmallLayouts from '../DataSources/Local/DropZoneForSmallLayouts';
 import { useCredentials } from '../../context/UserCredentials';
@@ -36,9 +34,7 @@ const SideNav: React.FC<SideNavProps> = ({
   setIsRightExpanded,
   messages,
   clearHistoryData,
-  toggleGCSModal,
   toggleGenericModal,
-  toggles3Modal,
   setIsleftExpanded,
 }) => {
   const [isChatModalOpen, setIsChatModalOpen] = useState(false);
@@ -93,40 +89,6 @@ const SideNav: React.FC<SideNavProps> = ({
           />
         </SpotlightTarget>
       );
-
-      if (APP_SOURCES.includes('gcs') && position === 'left') {
-        dataSourceItems.push(
-          <SpotlightTarget key='gcs' id='gcs'>
-            <SideNavigation.Item
-              key='gcs'
-            icon={
-              <TooltipWrapper tooltip='GCS 文件' placement='right'>
-                <GCSButton isLargeDesktop={false} openModal={toggleGCSModal} isDisabled={!connectionStatus}></GCSButton>
-              </TooltipWrapper>
-            }
-          />
-          </SpotlightTarget>
-        );
-      }
-
-      if (APP_SOURCES.includes('s3') && position === 'left') {
-        dataSourceItems.push(
-          <SpotlightTarget key='s3' id='s3'>
-            <SideNavigation.Item
-              key='s3'
-              icon={
-                <TooltipWrapper tooltip='S3 文件' placement='right'>
-                  <S3Component
-                    isLargeDesktop={false}
-                    openModal={toggles3Modal}
-                    isDisabled={!connectionStatus}
-                  ></S3Component>
-                </TooltipWrapper>
-              }
-            />
-          </SpotlightTarget>
-        );
-      }
 
       if (APP_SOURCES.includes('web') && position === 'left') {
         dataSourceItems.push(

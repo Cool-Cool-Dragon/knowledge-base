@@ -679,6 +679,7 @@ def create_neo4j_chat_message_history(graph, session_id, email=None, uri=None):
     user's own graph database, associated with the requesting user.
     """
     try:
+        logging.info(f"Creating Neo4jChatMessageHistory: graph type={type(graph).__name__}, graph._driver={graph._driver}, graph._database={graph._database}")
         history = Neo4jChatMessageHistory(graph=graph, session_id=session_id)
 
         normalized_email = (email or "").strip().lower() or None

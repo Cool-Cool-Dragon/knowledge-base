@@ -7,15 +7,13 @@ import {
   useCopyToClipboard,
   Banner,
   useMediaQuery,
-  Button,
-  TextArea,
   IconButton,
 } from '@neo4j-ndl/react';
 import { DocumentDuplicateIconOutline, ClipboardDocumentCheckIconOutline } from '@neo4j-ndl/react/icons';
 import '../../styling/info.css';
 import Neo4jRetrievalLogo from '../../assets/images/Neo4jRetrievalLogo.png';
 import { ExtendedNode, chatInfoMessage } from '../../types';
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import GraphViewButton from '../Graph/GraphViewButton';
 import { chunkEntitiesAPI } from '../../services/ChunkEntitiesInfo';
 import { tokens } from '@neo4j-ndl/base';
@@ -23,16 +21,13 @@ import ChunkInfo from './ChunkInfo';
 import EntitiesInfo from './EntitiesInfo';
 import SourcesInfo from './SourcesInfo';
 import CommunitiesInfo from './CommunitiesInfo';
-import { chatModeReadableLables, mergeNestedObjects, llms } from '../../utils/Constants';
+import { chatModeReadableLables, llms } from '../../utils/Constants';
 import { Relationship } from '@neo4j-nvl/base';
-import { getChatMetrics } from '../../services/GetRagasMetric';
 import MetricsTab from './MetricsTab';
 import { Stack } from '@mui/material';
 import { capitalizeWithUnderscore, getNodes } from '../../utils/Utils';
 import MultiModeMetrics from './MultiModeMetrics';
-import getAdditionalMetrics from '../../services/AdditionalMetrics';
-import { withVisibility } from '../../HOC/WithVisibility';
-import MetricsCheckbox from './MetricsCheckbox';
+
 
 const ChatInfoModal: React.FC<chatInfoMessage> = ({
   sources,
@@ -45,9 +40,6 @@ const ChatInfoModal: React.FC<chatInfoMessage> = ({
   graphonly_entities,
   error,
   entities_ids,
-  metricanswer,
-  metriccontexts,
-  metricquestion,
   metricmodel,
   nodes,
   chunks,
@@ -65,12 +57,14 @@ const ChatInfoModal: React.FC<chatInfoMessage> = ({
   saveChatRelationships,
   saveCommunities,
   saveInfoEntitites,
-  saveMetrics,
   toggleInfoLoading,
   toggleMetricsLoading,
-  saveMultimodemetrics,
 }) => {
   const { breakpoints } = tokens;
+  const isWithAdditionalMetrics = useMemo(
+    () => multiModelMetrics.some((m) => m.mode === 'semantic_score' || m.mode === 'rouge'),
+    [multiModelMetrics]
+  );
   const isTablet = useMediaQuery(`(min-width:${breakpoints.xs}) and (max-width: ${breakpoints.lg})`);
   const [activeTab, setActiveTab] = useState<number>(
     error?.length
@@ -83,25 +77,9 @@ const ChatInfoModal: React.FC<chatInfoMessage> = ({
   );
   const [, copy] = useCopyToClipboard();
   const [copiedText, setcopiedText] = useState<boolean>(false);
-  const [showMetricsTable, setShowMetricsTable] = useState<boolean>(Boolean(metricDetails));
-  const [showMultiModeMetrics, setShowMultiModeMetrics] = useState<boolean>(Boolean(multiModelMetrics.length));
-  const [multiModeError, setMultiModeError] = useState<string>('');
-  const [enableReference, toggleReferenceVisibility] = useReducer((state: boolean) => !state, false);
-  const textAreaRef = useRef<HTMLTextAreaElement>(null);
-  const [isAdditionalMetricsEnabled, setIsAdditionalMetricsEnabled] = useState<boolean | null>(
-    multiModelMetrics.length > 0 && Object.keys(multiModelMetrics[0]).length > 4
-      ? true
-      : multiModelMetrics.length > 0 && Object.keys(multiModelMetrics[0]).length <= 4
-        ? false
-        : null
-  );
-  const [isAdditionalMetricsWithSingleMode, setIsAdditionalMetricsWithSingleMode] = useState<boolean | null>(
-    metricDetails != undefined && Object.keys(metricDetails).length > 3
-      ? true
-      : metricDetails != undefined && Object.keys(metricDetails).length <= 3
-        ? false
-        : null
-  );
+  const [showMetricsTable] = useState<boolean>(Boolean(metricDetails));
+  const [showMultiModeMetrics] = useState<boolean>(Boolean(multiModelMetrics.length));
+  const [multiModeError, _setMultiModeError] = useState<string>('');
   const actions: React.ComponentProps<typeof IconButton<'button'>>[] = useMemo(
     () => [
       {
@@ -193,113 +171,6 @@ const ChatInfoModal: React.FC<chatInfoMessage> = ({
   const onChangeTabs = (tabId: number) => {
     setActiveTab(tabId);
   };
-  const loadMetrics = async () => {
-    // @ts-ignore
-    const referenceText = textAreaRef?.current?.value ?? '';
-    const metricsPromise = [];
-    if (activeChatmodes != undefined && Object.keys(activeChatmodes).length <= 1) {
-      setShowMetricsTable(true);
-      const [defaultMode] = Object.keys(activeChatmodes);
-      try {
-        toggleMetricsLoading();
-        metricsPromise.push(
-          getChatMetrics(metricquestion, [metriccontexts], [metricanswer], metricmodel, [defaultMode])
-        );
-        if (referenceText.trim() != '') {
-          metricsPromise.push(
-            getAdditionalMetrics(metricquestion, [metriccontexts], [metricanswer], referenceText, metricmodel, [
-              defaultMode,
-            ])
-          );
-          toggleReferenceVisibility();
-        }
-
-        const metricsResponse = await Promise.allSettled(metricsPromise);
-        const successresponse = [];
-        for (let index = 0; index < metricsResponse.length; index++) {
-          const metricPromise = metricsResponse[index];
-          if (metricPromise.status === 'fulfilled' && metricPromise.value.data.status === 'Success') {
-            successresponse.push(metricPromise.value.data.data);
-          }
-        }
-        setIsAdditionalMetricsWithSingleMode(successresponse.length === 2);
-        toggleMetricsLoading();
-        const mergedState = successresponse.reduce((acc, cur) => {
-          if (acc[defaultMode]) {
-            acc[defaultMode] = { ...acc[defaultMode], ...cur[defaultMode] };
-          } else {
-            acc[defaultMode] = cur[defaultMode];
-          }
-          return acc;
-        }, {});
-        saveMetrics(mergedState[defaultMode]);
-      } catch (error) {
-        if (error instanceof Error) {
-          setShowMetricsTable(false);
-          toggleMetricsLoading();
-          console.log('Error in getting chat metrics', error);
-          saveMetrics({ faithfulness: 0, answer_relevancy: 0, error: error.message });
-        }
-      }
-    } else if (activeChatmodes != undefined) {
-      setShowMultiModeMetrics(true);
-      toggleMetricsLoading();
-      const values = Object.values(activeChatmodes);
-      const keys = Object.keys(activeChatmodes);
-      const contextarray = values.map((r) => {
-        return r.metric_contexts;
-      });
-      const answerarray = values.map((r) => {
-        return r.metric_answer;
-      });
-      const modesarray = keys.map((mode) => {
-        return mode;
-      });
-      try {
-        metricsPromise.push(
-          getChatMetrics(metricquestion, contextarray as string[], answerarray as string[], metricmodel, modesarray)
-        );
-        if (referenceText.trim() != '') {
-          metricsPromise.push(
-            getAdditionalMetrics(
-              metricquestion,
-              contextarray as string[],
-              answerarray as string[],
-              referenceText,
-              metricmodel,
-              modesarray
-            )
-          );
-          toggleReferenceVisibility();
-        }
-        const metricsResponse = await Promise.allSettled(metricsPromise);
-        toggleMetricsLoading();
-        const successResponse = [];
-        for (let index = 0; index < metricsResponse.length; index++) {
-          const metricPromise = metricsResponse[index];
-          if (metricPromise.status === 'fulfilled' && metricPromise.value.data.status === 'Success') {
-            successResponse.push(metricPromise.value.data.data);
-          }
-        }
-        setIsAdditionalMetricsEnabled(successResponse.length === 2);
-        const metricsdata = Object.entries(mergeNestedObjects(successResponse)).map(([mode, scores]) => {
-          return { mode, ...scores };
-        });
-        saveMultimodemetrics(metricsdata);
-      } catch (error) {
-        setShowMultiModeMetrics(false);
-        toggleMetricsLoading();
-        console.log('Error in getting chat metrics', error);
-        if (error instanceof Error) {
-          setMultiModeError(error.message);
-        }
-      }
-    }
-  };
-  const MetricsCheckBoxWithCheck = withVisibility(MetricsCheckbox);
-  const TextareaWithCheck = withVisibility(() => (
-    <TextArea ref={textAreaRef} isFluid={true} size='large' isOptional={true} label='参考答案'></TextArea>
-  ));
   const isMultiModes = useMemo(
     () => activeChatmodes != null && Object.keys(activeChatmodes).length > 1,
     [activeChatmodes]
@@ -406,62 +277,11 @@ const ChatInfoModal: React.FC<chatInfoMessage> = ({
                 error={multiModeError}
                 metricsLoading={metricsLoading}
                 data={multiModelMetrics}
-                isWithAdditionalMetrics={isAdditionalMetricsEnabled}
+                isWithAdditionalMetrics={isWithAdditionalMetrics}
               ></MultiModeMetrics>
             )}
             {showMetricsTable && isSingleMode && (
               <MetricsTab metricsLoading={metricsLoading} error={metricError} metricDetails={metricDetails} />
-            )}
-            <MetricsCheckBoxWithCheck
-              enableReference={enableReference}
-              toggleReferenceVisibility={toggleReferenceVisibility}
-              isVisible={
-                isSingleMode &&
-                !metricsLoading &&
-                (isAdditionalMetricsWithSingleMode === false || isAdditionalMetricsWithSingleMode === null)
-              }
-            />
-            <MetricsCheckBoxWithCheck
-              enableReference={enableReference}
-              toggleReferenceVisibility={toggleReferenceVisibility}
-              isVisible={
-                isMultiModes &&
-                !metricsLoading &&
-                (isAdditionalMetricsEnabled === false || isAdditionalMetricsEnabled === null)
-              }
-            />
-            <TextareaWithCheck
-              isVisible={
-                enableReference &&
-                isSingleMode &&
-                (isAdditionalMetricsWithSingleMode === false || isAdditionalMetricsWithSingleMode === null)
-              }
-            />
-            <TextareaWithCheck
-              isVisible={
-                enableReference &&
-                isMultiModes &&
-                (isAdditionalMetricsEnabled === false || isAdditionalMetricsEnabled === null)
-              }
-            />
-            {isSingleMode &&
-              (isAdditionalMetricsWithSingleMode === false || isAdditionalMetricsWithSingleMode === null) && (
-                <Button
-                  isDisabled={metricsLoading || !llms.includes(metricmodel)}
-                  className='w-max self-center mt-4'
-                  onClick={loadMetrics}
-                >
-                  查看详细指标
-                </Button>
-              )}
-            {isMultiModes && (isAdditionalMetricsEnabled === false || isAdditionalMetricsEnabled === null) && (
-              <Button
-                isDisabled={metricsLoading || !llms.includes(metricmodel)}
-                className='w-max self-center mt-4'
-                onClick={loadMetrics}
-              >
-                  查看所有模式的详细指标
-              </Button>
             )}
           </Stack>
         </Tabs.TabPanel>

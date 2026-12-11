@@ -42,8 +42,6 @@ const loadChatHistory = async (setMessages: Dispatch<SetStateAction<Messages[]>>
     console.log('加载聊天记录时出错:', error);
   }
 };
-const GCSModal = lazy(() => import('../DataSources/GCS/GCSModal'));
-const S3Modal = lazy(() => import('../DataSources/AWS/S3Modal'));
 const GenericModal = lazy(() => import('../WebSources/GenericSourceModal'));
 const ConnectionModal = lazy(() => import('../Popups/ConnectionModal/ConnectionModal'));
 const spotlightsforunauthenticated = [
@@ -176,8 +174,6 @@ const PageLayout: React.FC = () => {
   const [showChatBot, setShowChatBot] = useState<boolean>(false);
   const [showDrawerChatbot, setShowDrawerChatbot] = useState<boolean>(true);
   const [showEnhancementDialog, toggleEnhancementDialog] = useReducer((s) => !s, false);
-  const [shows3Modal, toggleS3Modal] = useReducer((s) => !s, false);
-  const [showGCSModal, toggleGCSModal] = useReducer((s) => !s, false);
   const [showGenericModal, toggleGenericModal] = useReducer((s) => !s, false);
   const {
     connectionStatus,
@@ -189,7 +185,6 @@ const PageLayout: React.FC = () => {
     setErrorMessage,
     setShowDisconnectButton,
     showDisconnectButton,
-    setIsGCSActive,
   } = useCredentials();
   const {
     setShowTextFromSchemaDialog,
@@ -331,13 +326,13 @@ const PageLayout: React.FC = () => {
             uri: connectionData.data.uri,
             isReadonlyUser: !connectionData.data.write_access,
             isgdsActive: connectionData.data.gds_status,
-            isGCSActive: connectionData.data.gcs_file_cache === 'True',
+            // GCS source removed
             chunksTobeProcess: Number(connectionData.data.chunk_to_be_created),
             email: user?.email ?? '',
             connection: 'backendApi',
             database: connectionData.data.database,
           };
-          setIsGCSActive(credentials.isGCSActive);
+          // setIsGCSActive removed - GCS source removed
           setUserCredentials(credentials);
           createDefaultFormData({ uri: credentials.uri, email: credentials.email ?? '' });
           setGdsActive(credentials.isgdsActive);
@@ -364,7 +359,7 @@ const PageLayout: React.FC = () => {
               password: credentials.password,
               email: credentials.email,
             });
-            setIsGCSActive(credentials.isGCSActive);
+            // setIsGCSActive removed - GCS source removed
             setGdsActive(credentials.isgdsActive);
             setConnectionStatus(Boolean(credentials.connection === 'connectAPI'));
             if (credentials.isReadonlyUser !== undefined) {
@@ -722,8 +717,6 @@ const PageLayout: React.FC = () => {
           } ${!isRightExpanded && !isLeftExpanded ? 'drawerclosed' : ''}`}
         >
           <SideNav
-            toggles3Modal={toggleS3Modal}
-            toggleGCSModal={toggleGCSModal}
             toggleGenericModal={toggleGenericModal}
             isExpanded={isLeftExpanded}
             position='left'
@@ -731,12 +724,8 @@ const PageLayout: React.FC = () => {
           />
           {isLeftExpanded && (
             <DrawerDropzone
-              shows3Modal={shows3Modal}
-              showGCSModal={showGCSModal}
               showGenericModal={showGenericModal}
-              toggleGCSModal={toggleGCSModal}
               toggleGenericModal={toggleGenericModal}
-              toggleS3Modal={toggleS3Modal}
               isExpanded={isLeftExpanded}
             />
           )}
@@ -777,24 +766,12 @@ const PageLayout: React.FC = () => {
             setShowDrawerChatbot={setShowDrawerChatbot}
             setIsRightExpanded={setIsRightExpanded}
             clearHistoryData={clearHistoryData}
-            toggleGCSModal={toggleGCSModal}
-            toggles3Modal={toggleS3Modal}
             toggleGenericModal={toggleGenericModal}
             setIsleftExpanded={setIsLeftExpanded}
           />
         </div>
       ) : (
         <>
-          {APP_SOURCES.includes('gcs') && (
-            <Suspense fallback={<FallBackDialog />}>
-              <GCSModal openGCSModal={toggleGCSModal} open={showGCSModal} hideModal={toggleGCSModal} />
-            </Suspense>
-          )}
-          {APP_SOURCES.includes('s3') && (
-            <Suspense fallback={<FallBackDialog />}>
-              <S3Modal hideModal={toggleS3Modal} open={shows3Modal} />
-            </Suspense>
-          )}
 
           <Suspense fallback={<FallBackDialog />}>
             <GenericModal
@@ -807,8 +784,6 @@ const PageLayout: React.FC = () => {
           </Suspense>
           <div className='layout-wrapper drawerclosed'>
             <SideNav
-              toggles3Modal={toggleS3Modal}
-              toggleGCSModal={toggleGCSModal}
               toggleGenericModal={toggleGenericModal}
               isExpanded={isLeftExpanded}
               position='left'
@@ -852,8 +827,6 @@ const PageLayout: React.FC = () => {
               setShowDrawerChatbot={setShowDrawerChatbot}
               setIsRightExpanded={setIsRightExpanded}
               clearHistoryData={clearHistoryData}
-              toggleGCSModal={toggleGCSModal}
-              toggles3Modal={toggleS3Modal}
               toggleGenericModal={toggleGenericModal}
               setIsleftExpanded={setIsLeftExpanded}
             />

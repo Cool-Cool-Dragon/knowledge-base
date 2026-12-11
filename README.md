@@ -140,7 +140,6 @@ docker run -p 80:80 llm-graph-builder-frontend
 
 ## 开发指南
 
-- 后端代码规范参考 `backend-china/.eslintrc.json`
 - 前端自动格式化：`yarn run format`
 - 前端代码检查：`yarn run lint`
 - 性能测试：`python Performance_test.py`（Locust）

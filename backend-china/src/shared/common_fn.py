@@ -296,9 +296,29 @@ def _driver_cache_key(credentials) -> tuple:
 def create_graph_database_connection(credentials):
     normalized_uri = normalize_neo4j_uri(credentials.uri)
     key = _driver_cache_key(credentials)
+    logging.info(f"create_graph_database_connection: uri={normalized_uri}, userName={credentials.userName}, password={'SET' if credentials.password else 'NONE'}, database={credentials.database}")
     with _neo4j_driver_lock:
         if key in _neo4j_driver_cache:
             driver, _ = _neo4j_driver_cache[key]
+            try:
+                driver.verify_connectivity()
+            except Exception as e:
+                logging.warning(f"Cached driver for {key} is no longer valid, recreating. Error: {e}")
+                try:
+                    driver.close()
+                except Exception:
+                    pass
+                del _neo4j_driver_cache[key]
+                driver = GraphDatabase.driver(
+                    normalized_uri,
+                    auth=(credentials.userName, credentials.password),
+                    max_connection_pool_size=50,
+                    connection_acquisition_timeout=300,
+                    keep_alive=True,
+                )
+                # Verify new driver is working before caching
+                driver.verify_connectivity()
+                _neo4j_driver_cache[key] = (driver, 1)
         else:
             driver = GraphDatabase.driver(
                 normalized_uri,

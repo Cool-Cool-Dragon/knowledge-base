@@ -54,7 +54,6 @@ export default function ConnectionModal({
     setGdsActive,
     setIsReadOnlyUser,
     errorMessage,
-    setIsGCSActive,
     setShowDisconnectButton,
   } = useCredentials();
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -269,7 +268,6 @@ export default function ConnectionModal({
       } else {
         const isgdsActive = response.data.data.gds_status;
         const isReadOnlyUser = !response.data.data.write_access;
-        const isGCSActive = response.data.data.gcs_file_cache === 'True';
         const chunksTobeProcess = Number(response.data.data.chunk_to_be_created);
         const existingRels = JSON.parse(localStorage.getItem('selectedRelationshipLabels') ?? 'null');
         const existingNodes = JSON.parse(localStorage.getItem('selectedNodeLabels') ?? 'null');
@@ -285,7 +283,6 @@ export default function ConnectionModal({
             console.log(response);
           }
         }
-        setIsGCSActive(isGCSActive);
         setGdsActive(isgdsActive);
         setIsReadOnlyUser(isReadOnlyUser);
 
@@ -299,7 +296,6 @@ export default function ConnectionModal({
             userDbVectorIndex,
             isgdsActive,
             isReadOnlyUser,
-            isGCSActive,
             chunksTobeProcess,
             email: user?.email ?? '',
             connection: 'connectAPI',

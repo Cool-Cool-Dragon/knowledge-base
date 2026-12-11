@@ -2,7 +2,6 @@ import logging
 from langchain_core.documents import Document
 from langchain_openai import ChatOpenAI
 from langchain_groq import ChatGroq
-from langchain_experimental.graph_transformers.diffbot import DiffbotGraphTransformer
 from langchain_neo4j import LLMGraphTransformer
 from langchain_experimental.graph_transformers.llm import _Graph
 from langchain_neo4j import Neo4jGraph
@@ -79,14 +78,6 @@ def get_llm(model: str):
                 callbacks=callback_manager,
             )
 
-        elif "DIFFBOT" in model:
-            model_name, api_key = env_value.split(",")
-            llm = DiffbotGraphTransformer(
-                diffbot_api_key=api_key,
-                extract_types=["entities", "facts"],
-            )
-            callback_handler = None
-
         else:
             # 通用 OpenAI-兼容 API 兜底
             parts = [p.strip() for p in env_value.split(",")]
@@ -160,38 +151,32 @@ async def get_graph_document_list(
     graph_document_list = []
     token_usage = 0
     try:
-        if "diffbot_api_key" in dir(llm):
-            llm_transformer = llm
+        try:
+            llm.with_structured_output(_Graph)
+            supports_structured_output = True
+        except Exception:
+            supports_structured_output = False
+        if supports_structured_output and not isinstance(llm, ChatGroq):
+            node_properties = False
+            relationship_properties = False
+            ignore_tool_usage = False
         else:
-            try:
-                llm.with_structured_output(_Graph)
-                supports_structured_output = True
-            except Exception:
-                supports_structured_output = False
-            if supports_structured_output and not isinstance(llm, ChatGroq):
-                node_properties = False
-                relationship_properties = False
-                ignore_tool_usage = False
-            else:
-                logging.info("LLM does not support structured output; excluding descriptions in graph")
-                node_properties = False
-                relationship_properties = False
-                ignore_tool_usage = True
+            logging.info("LLM does not support structured output; excluding descriptions in graph")
+            node_properties = False
+            relationship_properties = False
+            ignore_tool_usage = True
 
-            llm_transformer = LLMGraphTransformer(
-                llm=llm,
-                node_properties=node_properties,
-                relationship_properties=relationship_properties,
-                allowed_nodes=allowedNodes,
-                allowed_relationships=allowedRelationship,
-                ignore_tool_usage=ignore_tool_usage,
-                additional_instructions=ADDITIONAL_INSTRUCTIONS + (additional_instructions if additional_instructions else "")
-            )
+        llm_transformer = LLMGraphTransformer(
+            llm=llm,
+            node_properties=node_properties,
+            relationship_properties=relationship_properties,
+            allowed_nodes=allowedNodes,
+            allowed_relationships=allowedRelationship,
+            ignore_tool_usage=ignore_tool_usage,
+            additional_instructions=ADDITIONAL_INSTRUCTIONS + (additional_instructions if additional_instructions else "")
+        )
 
-        if isinstance(llm, DiffbotGraphTransformer):
-            graph_document_list = llm_transformer.convert_to_graph_documents(combined_chunk_document_list)
-        else:
-            graph_document_list = await llm_transformer.aconvert_to_graph_documents(combined_chunk_document_list)
+        graph_document_list = await llm_transformer.aconvert_to_graph_documents(combined_chunk_document_list)
     except Exception as e:
         logging.error(f"Error in graph transformation: {e}", exc_info=True)
         err_str = str(e)

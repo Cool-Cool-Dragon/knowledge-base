@@ -32,11 +32,11 @@ from src.graphDB_dataAccess import graphDBdataAccess
 from src.graph_query import get_chunktext_results, get_graph_results, visualize_schema
 from src.logger import CustomLogger
 from src.main import (
-    connection_check_and_get_vector_dimensions, create_source_node_graph_url_gcs, create_source_node_graph_url_s3,
+    connection_check_and_get_vector_dimensions,
     create_source_node_graph_url_youtube,create_source_node_graph_web_url,
     create_graph_database_connection, create_source_node_graph_url_wikipedia,
-    extract_graph_from_file_Wikipedia, extract_graph_from_file_gcs,
-    extract_graph_from_file_local_file, extract_graph_from_file_s3, extract_graph_from_file_youtube,
+    extract_graph_from_file_Wikipedia,
+    extract_graph_from_file_local_file, extract_graph_from_file_youtube,
     extract_graph_from_web_page, failed_file_process, get_labels_and_relationtypes, get_source_list_from_graph,
     manually_cancelled_job, populate_graph_schema_from_text, set_status_retry, update_graph, upload_file
 )
@@ -166,13 +166,7 @@ async def create_source_knowledge_graph_url(
         start = time.time()
         source = params.source_url if params.source_url is not None else params.wiki_query
         graph = create_graph_database_connection(credentials)
-        if params.source_type == 's3 bucket' and params.aws_access_key_id and params.aws_secret_access_key:
-            lst_file_name, success_count, failed_count = await asyncio.to_thread(create_source_node_graph_url_s3, graph, params)
-        elif params.source_type == 'gcs bucket':
-            lst_file_name, success_count, failed_count = create_source_node_graph_url_gcs(
-                graph, params, Credentials(params.access_token)
-            )
-        elif params.source_type == 'web-url':
+        if params.source_type == 'web-url':
             lst_file_name, success_count, failed_count = await asyncio.to_thread(
                 create_source_node_graph_web_url, graph, params)
         elif params.source_type == 'youtube':
@@ -198,10 +192,7 @@ async def create_source_knowledge_graph_url(
             'userName': credentials.userName,
             'database': credentials.database,
             'model': params.model,
-            'gcs_bucket_name': params.gcs_bucket_name,
-            'gcs_bucket_folder': params.gcs_bucket_folder,
             'source_type': params.source_type,
-            'gcs_project_id': params.gcs_project_id,
             'email': credentials.email
         }
         logger.log_struct(json_obj, "INFO")
@@ -249,16 +240,12 @@ async def extract_knowledge_graph_from_file(
             
         if params.source_type == 'local file':
             uri_latency, result = await extract_graph_from_file_local_file(credentials, params, merged_file_path)
-        elif params.source_type == 's3 bucket' and params.source_url:
-            uri_latency, result = await extract_graph_from_file_s3(credentials, params)
         elif params.source_type == 'web-url':
             uri_latency, result = await extract_graph_from_web_page(credentials, params)
         elif params.source_type == 'youtube' and params.source_url:
             uri_latency, result = await extract_graph_from_file_youtube(credentials, params)
         elif params.source_type == 'Wikipedia' and params.wiki_query:
             uri_latency, result = await extract_graph_from_file_Wikipedia(credentials, params)
-        elif params.source_type == 'gcs bucket' and params.gcs_bucket_name:
-            uri_latency, result = await extract_graph_from_file_gcs(credentials, params)
         else:
             return create_api_response('Failed', message='source_type is other than accepted source')
         extract_api_time = time.time() - start_time
@@ -435,15 +422,23 @@ async def chat_bot(
 ):
     """Run QA chat bot on the graph database."""
     logging.info(f"QA_RAG called at {datetime.now()}")
+    logging.info(f"Chat credentials: uri={credentials.uri}, userName={credentials.userName}, password={'SET' if credentials.password else 'NONE'}, database={credentials.database}")
     qa_rag_start_time = time.time()
     try:
+        # If credentials are missing (backendApi mode), load from .env
+        if not credentials.userName or not credentials.password:
+            logging.info("Credentials missing from request, loading from .env (backendApi mode)")
+            credentials.userName = get_value_from_env("NEO4J_USERNAME")
+            credentials.password = get_value_from_env("NEO4J_PASSWORD")
+            credentials.database = credentials.database or get_value_from_env("NEO4J_DATABASE")
+
         if mode == "graph":
             graph = create_graph_database_connection(credentials)
             # Force refresh of schema for graph mode
             graph.refresh_schema()
         else:
             graph = create_graph_database_connection(credentials)
-        
+
         result = await asyncio.to_thread(QA_RAG, graph=graph, model=model, question=question, document_names=document_names, mode=mode, email=credentials.email, uri=credentials.uri, embedding_provider=embedding_provider, embedding_model=embedding_model)
 
         total_call_time = time.time() - qa_rag_start_time
@@ -599,13 +594,11 @@ async def connect(credentials: Neo4jCredentials = Depends(get_neo4j_credentials)
         # Credentials are automatically cached in get_neo4j_credentials dependency
         
         result = await asyncio.to_thread(connection_check_and_get_vector_dimensions, graph, credentials.database, credentials.email, credentials.uri)
-        gcs_cache = get_value_from_env("GCS_FILE_CACHE","False","bool")
         end = time.time()
         elapsed_time = end - start
         json_obj = {'api_name':'connect','db_url':credentials.uri, 'userName':credentials.userName, 'database':credentials.database, 'count':1, 'logging_time': formatted_time(datetime.now(timezone.utc)), 'elapsed_api_time':f'{elapsed_time:.2f}','email':credentials.email}
         logger.log_struct(json_obj, "INFO")
         result['elapsed_api_time'] = f'{elapsed_time:.2f}'
-        result['gcs_file_cache'] = gcs_cache
         return create_api_response('Success',data=result)
     except Exception as e:
         error_details = str(e)
@@ -980,83 +973,6 @@ async def retry_processing(
     finally:
         gc.collect()    
 
-@app.post('/metric')
-async def calculate_metric(
-    question: str = Form(),
-    context: str = Form(),
-    answer: str = Form(),
-    model: str = Form(),
-    mode: str = Form(),
-    embedding_provider: str = Form(None),
-    embedding_model: str = Form(None)
-):
-    """Calculate RAGAS metrics for a given question, context, and answer."""
-    try:
-        start = time.time()
-        context_list = [str(item).strip() for item in json.loads(context)] if context else []
-        answer_list = [str(item).strip() for item in json.loads(answer)] if answer else []
-        mode_list = [str(item).strip() for item in json.loads(mode)] if mode else []
-
-        result = await asyncio.to_thread(
-            get_ragas_metrics, question, context_list, answer_list, model, embedding_provider, embedding_model
-        )
-        if result is None or "error" in result:
-            return create_api_response(
-                'Failed',
-                message='Failed to calculate evaluation metrics.',
-                error=result.get("error", "Ragas evaluation returned null")
-            )
-        data = {mode: {metric: result[metric][i] for metric in result} for i, mode in enumerate(mode_list)}
-        end = time.time()
-        elapsed_time = end - start
-        json_obj = {'api_name':'metric', 'question':question, 'context':context, 'answer':answer, 'model':model,'mode':mode,
-                            'logging_time': formatted_time(datetime.now(timezone.utc)), 'elapsed_api_time':f'{elapsed_time:.2f}'}
-        logger.log_struct(json_obj, "INFO")
-        return create_api_response('Success', data=data)
-    except Exception as e:
-        logging.exception(f"Error while calculating evaluation metrics: {e}")
-        return create_api_response(
-            'Failed',
-            message="Error while calculating evaluation metrics",
-            error="Internal server error"
-        )
-    finally:
-        gc.collect()
-       
-
-@app.post('/additional_metrics')
-async def calculate_additional_metrics(question: str = Form(),
-                                        context: str = Form(),
-                                        answer: str = Form(),
-                                        reference: str = Form(),
-                                        model: str = Form(),
-                                        mode: str = Form(),
-                                        embedding_provider: str = Form(None),
-                                        embedding_model: str = Form(None)
-):
-   try:
-       context_list = [str(item).strip() for item in json.loads(context)] if context else []
-       answer_list = [str(item).strip() for item in json.loads(answer)] if answer else []
-       mode_list = [str(item).strip() for item in json.loads(mode)] if mode else []
-       result = await get_additional_metrics(question, context_list,answer_list, reference, model, embedding_provider, embedding_model)
-       if result is None or "error" in result:
-           return create_api_response(
-               'Failed',
-               message='Failed to calculate evaluation metrics.',
-               error=result.get("error", "Ragas evaluation returned null")
-           )
-       data = {mode: {metric: result[i][metric] for metric in result[i]} for i, mode in enumerate(mode_list)}
-       return create_api_response('Success', data=data)
-   except Exception as e:
-       logging.exception(f"Error while calculating evaluation metrics: {e}")
-       return create_api_response(
-           'Failed',
-           message="Error while calculating evaluation metrics",
-           error="Internal server error"
-       )
-   finally:
-       gc.collect()
-
 @app.post("/fetch_chunktext")
 async def fetch_chunktext(
    credentials: Neo4jCredentials = Depends(get_neo4j_credentials),document_name: str = Form(),page_no: int = Form(1)
@@ -1101,14 +1017,12 @@ async def backend_connection_configuration():
         username= get_value_from_env("NEO4J_USERNAME")
         database= get_value_from_env("NEO4J_DATABASE")
         password= get_value_from_env("NEO4J_PASSWORD")
-        gcs_cache = get_value_from_env("GCS_FILE_CACHE","False","bool")
         if all([uri, username, database, password]):
             graph = Neo4jGraph()
             logging.info(f'login connection status of object: {graph}')
             if graph is not None:
-                graph_connection = True        
+                graph_connection = True
                 result = await asyncio.to_thread(connection_check_and_get_vector_dimensions, graph, database, None, uri)
-                result['gcs_file_cache'] = gcs_cache
                 result['uri'] = uri
                 result['database'] = database
                 end = time.time()
@@ -1185,6 +1099,83 @@ async def get_token_limits(credentials: Neo4jCredentials = Depends(get_neo4j_cre
         logger.log_struct({'api_name': 'get_token_limits', 'db_url': credentials.uri, 'email': credentials.email, 'error_details': error_details, 'logging_time': formatted_time(datetime.now(timezone.utc))}, "ERROR")
         logging.exception(f"{message}: {error_details}")
         return create_api_response(job_status, message=message+ error_details[:100], error=error_details)
+
+@app.post('/metric')
+async def calculate_metric(
+    question: str = Form(),
+    context: str = Form(),
+    answer: str = Form(),
+    model: str = Form(),
+    mode: str = Form(),
+    embedding_provider: str = Form(None),
+    embedding_model: str = Form(None)
+):
+    """Calculate RAGAS metrics for a given question, context, and answer."""
+    try:
+        start = time.time()
+        context_list = [str(item).strip() for item in json.loads(context)] if context else []
+        answer_list = [str(item).strip() for item in json.loads(answer)] if answer else []
+        mode_list = [str(item).strip() for item in json.loads(mode)] if mode else []
+
+        result = await asyncio.to_thread(
+            get_ragas_metrics, question, context_list, answer_list, model, embedding_provider, embedding_model
+        )
+        if result is None or "error" in result:
+            return create_api_response(
+                'Failed',
+                message='Failed to calculate evaluation metrics.',
+                error=result.get("error", "Ragas evaluation returned null")
+            )
+        data = {mode: {metric: result[metric][i] for metric in result} for i, mode in enumerate(mode_list)}
+        end = time.time()
+        elapsed_time = end - start
+        json_obj = {'api_name':'metric', 'question':question, 'context':context, 'answer':answer, 'model':model,'mode':mode,
+                            'logging_time': formatted_time(datetime.now(timezone.utc)), 'elapsed_api_time':f'{elapsed_time:.2f}'}
+        logger.log_struct(json_obj, "INFO")
+        return create_api_response('Success', data=data)
+    except Exception as e:
+        logging.exception(f"Error while calculating evaluation metrics: {e}")
+        return create_api_response(
+            'Failed',
+            message="Error while calculating evaluation metrics",
+            error="Internal server error"
+        )
+    finally:
+        gc.collect()
+
+
+@app.post('/additional_metrics')
+async def calculate_additional_metrics(question: str = Form(),
+                                        context: str = Form(),
+                                        answer: str = Form(),
+                                        reference: str = Form(),
+                                        model: str = Form(),
+                                        mode: str = Form(),
+                                        embedding_provider: str = Form(None),
+                                        embedding_model: str = Form(None)
+):
+   try:
+       context_list = [str(item).strip() for item in json.loads(context)] if context else []
+       answer_list = [str(item).strip() for item in json.loads(answer)] if answer else []
+       mode_list = [str(item).strip() for item in json.loads(mode)] if mode else []
+       result = await get_additional_metrics(question, context_list,answer_list, reference, model, embedding_provider, embedding_model)
+       if result is None or "error" in result:
+           return create_api_response(
+               'Failed',
+               message='Failed to calculate evaluation metrics.',
+               error=result.get("error", "Ragas evaluation returned null")
+           )
+       data = {mode: {metric: result[i][metric] for metric in result[i]} for i, mode in enumerate(mode_list)}
+       return create_api_response('Success', data=data)
+   except Exception as e:
+       logging.exception(f"Error while calculating evaluation metrics: {e}")
+       return create_api_response(
+           'Failed',
+           message="Error while calculating evaluation metrics",
+           error="Internal server error"
+       )
+   finally:
+       gc.collect()
 
 @app.post("/fetch_embedding_model")
 async def fetch_embedding_model(credentials: Neo4jCredentials = Depends(get_neo4j_credentials)):

@@ -16,12 +16,7 @@ from langchain_neo4j import Neo4jGraph
 
 
 from src.create_chunks import CreateChunksofDocument
-from src.document_sources.gcs_bucket import (
-    copy_failed_file, delete_file_from_gcs, get_documents_from_gcs,
-    get_gcs_bucket_files_info, merge_file_gcs, upload_file_to_gcs
-)
 from src.document_sources.local_file import get_documents_from_file_by_path
-from src.document_sources.s3_bucket import get_documents_from_s3, get_s3_files_info
 from src.document_sources.web_pages import get_documents_from_web_page
 from src.document_sources.wikipedia import get_documents_from_wikipedia
 from src.document_sources.youtube import get_documents_from_youtube, get_youtube_combined_transcript
@@ -34,7 +29,7 @@ from src.make_relationships import (
     execute_graph_query, merge_relationship_between_chunk_and_entites
 )
 from src.shared.common_fn import (
-    check_url_source, create_gcs_bucket_folder_name_hashed, create_graph_database_connection,
+    check_url_source, create_graph_database_connection,
     delete_uploaded_local_file, fetch_public_url, get_chunk_and_graphDocument, get_value_from_env,
     handle_backticks_nodes_relationship_id_type, last_url_segment, normalize_neo4j_uri,
     save_graphDocuments_in_neo4j, track_token_usage
@@ -52,122 +47,7 @@ warnings.filterwarnings("ignore")
 load_dotenv()
 
 logging.basicConfig(format='%(asctime)s - %(message)s', level='INFO')
-GCS_FILE_CACHE = get_value_from_env("GCS_FILE_CACHE", "False", "bool")
-if GCS_FILE_CACHE:
-    BUCKET_UPLOAD_FILE = get_value_from_env('BUCKET_UPLOAD_FILE', default_value=None, data_type=str)
-    BUCKET_FAILED_FILE = get_value_from_env('BUCKET_FAILED_FILE', default_value=None, data_type=str)
-    PROJECT_ID = get_value_from_env('PROJECT_ID', default_value=None, data_type=str)
 
-
-def create_source_node_graph_url_s3(graph, params):
-    """
-    Create source nodes in the graph for files in an S3 bucket.
-
-    Args:
-        graph: Neo4j graph connection.
-        params: SourceScanExtractParams object.
-
-    Returns:
-        tuple: (list of file info dicts, success_count, failed_count)
-    """
-    lst_file_name = []
-    files_info = get_s3_files_info(
-        params.source_url,
-        aws_access_key_id=params.aws_access_key_id,
-        aws_secret_access_key=params.aws_secret_access_key
-    )
-    if not files_info:
-        raise LLMGraphBuilderException('No pdf files found.')
-    logging.info('files info : %s', files_info)
-    success_count = 0
-    failed_count = 0
-
-    for file_info in files_info:
-        file_name = file_info['file_key']
-        obj_source_node = sourceNode()
-        obj_source_node.file_name = file_name.split('/')[-1].strip() if isinstance(file_name.split('/')[-1], str) else file_name.split('/')[-1]
-        obj_source_node.file_type = 'pdf'
-        obj_source_node.file_size = file_info['file_size_bytes']
-        obj_source_node.file_source = params.source_type
-        obj_source_node.model = params.model
-        obj_source_node.url = str(params.source_url + file_name)
-        obj_source_node.awsAccessKeyId = params.aws_access_key_id
-        obj_source_node.created_at = datetime.now()
-        obj_source_node.chunkNodeCount = 0
-        obj_source_node.chunkRelCount = 0
-        obj_source_node.entityNodeCount = 0
-        obj_source_node.entityEntityRelCount = 0
-        obj_source_node.communityNodeCount = 0
-        obj_source_node.communityRelCount = 0
-        try:
-            graphDb_data_Access = graphDBdataAccess(graph)
-            graphDb_data_Access.create_source_node(obj_source_node)
-            success_count += 1
-            lst_file_name.append({
-                'fileName': obj_source_node.file_name,
-                'fileSize': obj_source_node.file_size,
-                'url': obj_source_node.url,
-                'status': 'Success'
-            })
-        except Exception:
-            failed_count += 1
-            lst_file_name.append({
-                'fileName': obj_source_node.file_name,
-                'fileSize': obj_source_node.file_size,
-                'url': obj_source_node.url,
-                'status': 'Failed'
-            })
-    return lst_file_name, success_count, failed_count
-
-
-def create_source_node_graph_url_gcs(graph, params, credentials):
-    """
-    Create source nodes in the graph for files in a GCS bucket.
-
-    Args:
-        graph: Neo4j graph connection.
-        params: SourceScanExtractParams object.
-        credentials: Google OAuth2 credentials.
-
-    Returns:
-        tuple: (list of file info dicts, success_count, failed_count)
-    """
-    success_count = 0
-    failed_count = 0
-    lst_file_name = []
-    
-    lst_file_metadata= get_gcs_bucket_files_info(params.gcs_project_id, params.gcs_bucket_name, params.gcs_bucket_folder, credentials)
-    for file_metadata in lst_file_metadata :
-      obj_source_node = sourceNode()
-      obj_source_node.file_name = file_metadata['fileName'].strip() if isinstance(file_metadata['fileName'], str) else file_metadata['fileName']
-      obj_source_node.file_size = file_metadata['fileSize']
-      obj_source_node.url = file_metadata['url']
-      obj_source_node.file_source = params.source_type
-      obj_source_node.model = params.model
-      obj_source_node.file_type = 'pdf'
-      obj_source_node.gcsBucket = params.gcs_bucket_name
-      obj_source_node.gcsBucketFolder = file_metadata['gcsBucketFolder']
-      obj_source_node.gcsProjectId = file_metadata['gcsProjectId']
-      obj_source_node.created_at = datetime.now()
-      obj_source_node.access_token = credentials.token
-      obj_source_node.chunkNodeCount=0
-      obj_source_node.chunkRelCount=0
-      obj_source_node.entityNodeCount=0
-      obj_source_node.entityEntityRelCount=0
-      obj_source_node.communityNodeCount=0
-      obj_source_node.communityRelCount=0
-    
-      try:
-          graphDb_data_Access = graphDBdataAccess(graph)
-          graphDb_data_Access.create_source_node(obj_source_node)
-          success_count+=1
-          lst_file_name.append({'fileName':obj_source_node.file_name,'fileSize':obj_source_node.file_size,'url':obj_source_node.url,'status':'Success', 
-                                'gcsBucketName': params.gcs_bucket_name, 'gcsBucketFolder':obj_source_node.gcsBucketFolder, 'gcsProjectId':obj_source_node.gcsProjectId})
-      except Exception:
-        failed_count+=1
-        lst_file_name.append({'fileName':obj_source_node.file_name,'fileSize':obj_source_node.file_size,'url':obj_source_node.url,'status':'Failed', 
-                              'gcsBucketName': params.gcs_bucket_name, 'gcsBucketFolder':obj_source_node.gcsBucketFolder, 'gcsProjectId':obj_source_node.gcsProjectId})
-    return lst_file_name,success_count,failed_count
 
 def create_source_node_graph_web_url(graph, params):
     """
@@ -323,39 +203,12 @@ async def extract_graph_from_file_local_file(credentials, params, merged_file_pa
   logging.info(f'Process file name :{params.file_name} from local file system')
   logging.info(f'File path: {merged_file_path}')
   if params.retry_condition in ["", None] or params.retry_condition not in [DELETE_ENTITIES_AND_START_FROM_BEGINNING, START_FROM_LAST_PROCESSED_POSITION]:
-    if GCS_FILE_CACHE:
-      folder_name = create_gcs_bucket_folder_name_hashed(credentials.uri, params.file_name)
-      file_name, pages = get_documents_from_gcs( PROJECT_ID, BUCKET_UPLOAD_FILE, folder_name, params.file_name)
-    else:
-      file_name, pages, file_extension = get_documents_from_file_by_path(merged_file_path, params.file_name)
+    file_name, pages, file_extension = get_documents_from_file_by_path(merged_file_path, params.file_name)
     if pages is None or len(pages)==0:
       raise LLMGraphBuilderException(f'File content is not available for file : {file_name}')
     return await processing_source(credentials, params, pages, merged_file_path, True)
   else:
     return await processing_source(credentials, params, [], merged_file_path, True)
-  
-async def extract_graph_from_file_s3(credentials, params):
-  """
-  Extract graph data from a file in S3.
-
-  Args:
-      credentials: Database credentials.
-      params: SourceScanExtractParams object.
-
-  Returns:
-      dict: Processing latency and response details.
-  """
-  if params.retry_condition in ["", None] or params.retry_condition not in [DELETE_ENTITIES_AND_START_FROM_BEGINNING, START_FROM_LAST_PROCESSED_POSITION]:
-    if params.aws_access_key_id is None or params.aws_secret_access_key is None:
-      raise LLMGraphBuilderException('Please provide AWS access and secret keys')
-    else:
-      logging.info("Insert in S3 Block")
-      file_name, pages = get_documents_from_s3(params.source_url, params.aws_access_key_id, params.aws_secret_access_key)
-    if pages is None or len(pages)==0:
-      raise LLMGraphBuilderException(f'File content is not available for file : {file_name}')
-    return await processing_source(credentials, params, pages)
-  else:
-    return await processing_source(credentials, params, [])
   
 async def extract_graph_from_web_page(credentials, params):
   """
@@ -415,25 +268,6 @@ async def extract_graph_from_file_Wikipedia(credentials, params):
   else:
     return await processing_source(credentials, params,[])
 
-async def extract_graph_from_file_gcs(credentials, params):
-  """
-  Extract graph data from a file in GCS.
-
-  Args:
-      credentials: Database credentials.
-      params: SourceScanExtractParams object.
-
-  Returns:
-      dict: Processing latency and response details.
-  """
-  if params.retry_condition in ["", None] or params.retry_condition not in [DELETE_ENTITIES_AND_START_FROM_BEGINNING, START_FROM_LAST_PROCESSED_POSITION]:
-    file_name, pages = get_documents_from_gcs(params.gcs_project_id, params.gcs_bucket_name, params.gcs_bucket_folder, params.gcs_blob_filename, params.access_token)
-    if pages is None or len(pages)==0:
-      raise LLMGraphBuilderException(f'File content is not available for file : {file_name}')
-    return await processing_source(credentials, params, pages)
-  else:
-    return await processing_source(credentials, params, [])
-  
 async def processing_source(credentials, params, pages, merged_file_path=None, is_uploaded_from_local=None):
   """
    Extracts a Neo4jGraph from a PDF file based on the model.
@@ -441,7 +275,7 @@ async def processing_source(credentials, params, pages, merged_file_path=None, i
    Args:
    	 credentials: Database credentials object containing uri, userName, password, database
    	 file: File object containing the PDF file to be used
-   	 model: Type of model to use ('Diffbot'or'OpenAI GPT')
+   	 model: Type of model to use for extraction
    
    Returns: 
    	 Json response to API with fileName, nodeCount, relationshipCount, processingTime, 
@@ -599,10 +433,6 @@ async def processing_source(credentials, params, pages, merged_file_path=None, i
       # merged_file_path have value only when file uploaded from local
       
       if is_uploaded_from_local and not bool(is_cancelled_status):
-        if GCS_FILE_CACHE:
-          folder_name = create_gcs_bucket_folder_name_hashed(credentials.uri, params.file_name)
-          delete_file_from_gcs(BUCKET_UPLOAD_FILE,folder_name,params.file_name)
-        else:
           delete_uploaded_local_file(merged_file_path, params.file_name)  
       processing_source_func = time.time() - processing_source_start_time
       logging.info(f"Time taken to processing source function completed in {processing_source_func:.2f} seconds for file name {params.file_name}")  
@@ -802,7 +632,7 @@ def merge_chunks_local(file_name, total_chunks, chunk_dir, merged_dir):
 
 def upload_file(graph, model, chunk, chunk_number: int, total_chunks: int, file_name, uri, chunk_dir, merged_dir, upload_id):
     """
-    Upload a file or its chunk to the specified destination (GCS or local).
+    Upload a file or its chunk locally.
 
     Args:
         graph: Neo4j graph connection.
@@ -820,24 +650,17 @@ def upload_file(graph, model, chunk, chunk_number: int, total_chunks: int, file_
     Returns:
         str: Status message indicating the result of the upload operation.
     """
-    if GCS_FILE_CACHE:
-      folder_name = create_gcs_bucket_folder_name_hashed(uri, file_name)
-      upload_file_to_gcs(chunk, chunk_number, file_name, BUCKET_UPLOAD_FILE, folder_name)
-    else:
-      upload_chunk_dir = os.path.join(chunk_dir, upload_id)
-      if not os.path.exists(upload_chunk_dir):
-        os.makedirs(upload_chunk_dir)
-      chunk_file_path = os.path.join(upload_chunk_dir, f"{file_name}_part_{chunk_number}")
-      logging.info(f'Chunk File Path: {chunk_file_path}')
-      with open(chunk_file_path, "wb") as chunk_file:
-        chunk_file.write(chunk.file.read())
+    upload_chunk_dir = os.path.join(chunk_dir, upload_id)
+    if not os.path.exists(upload_chunk_dir):
+      os.makedirs(upload_chunk_dir)
+    chunk_file_path = os.path.join(upload_chunk_dir, f"{file_name}_part_{chunk_number}")
+    logging.info(f'Chunk File Path: {chunk_file_path}')
+    with open(chunk_file_path, "wb") as chunk_file:
+      chunk_file.write(chunk.file.read())
 
     if int(chunk_number) == int(total_chunks):
         # If this is the last chunk, merge all chunks into a single file
-        if GCS_FILE_CACHE:
-            file_size = merge_file_gcs(BUCKET_UPLOAD_FILE, file_name, folder_name, int(total_chunks))
-        else:
-            file_size = merge_chunks_local(file_name, int(total_chunks), upload_chunk_dir, merged_dir)
+        file_size = merge_chunks_local(file_name, int(total_chunks), upload_chunk_dir, merged_dir)
         logging.info("File merged successfully")
         file_extension = file_name.split('.')[-1]
         obj_source_node = sourceNode()
@@ -978,7 +801,7 @@ def set_status_retry(graph, file_name, retry_condition):
 
 def failed_file_process(uri,file_name, merged_file_path):
   """
-  Handle the processing of a failed file by moving it to a failed directory.
+  Handle the processing of a failed file by deleting it.
 
   Args:
       uri (str): The URI of the Neo4j database.
@@ -988,11 +811,5 @@ def failed_file_process(uri,file_name, merged_file_path):
   Returns:
       None
   """
-  if GCS_FILE_CACHE:
-      folder_name = create_gcs_bucket_folder_name_hashed(uri,file_name)
-      copy_failed_file(BUCKET_UPLOAD_FILE, BUCKET_FAILED_FILE, folder_name, file_name)
-      time.sleep(5)
-      delete_file_from_gcs(BUCKET_UPLOAD_FILE,folder_name,file_name)
-  else:
-      logging.info(f'Deleted File Path: {merged_file_path} and Deleted File Name : {file_name}')
-      delete_uploaded_local_file(merged_file_path,file_name)
+  logging.info(f'Deleted File Path: {merged_file_path} and Deleted File Name : {file_name}')
+  delete_uploaded_local_file(merged_file_path,file_name)

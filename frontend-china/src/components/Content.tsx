@@ -81,7 +81,7 @@ const Content: React.FC<ContentProps> = ({
   const [showConfirmationModal, setShowConfirmationModal] = useState<boolean>(false);
   const [showExpirationModal, setShowExpirationModal] = useState<boolean>(false);
   const [extractLoading, setIsExtractLoading] = useState<boolean>(false);
-  const { setUserCredentials, userCredentials, setConnectionStatus, isGdsActive, isReadOnlyUser, isGCSActive } =
+  const { setUserCredentials, userCredentials, setConnectionStatus, isGdsActive, isReadOnlyUser } =
     useCredentials();
   const [retryFile, setRetryFile] = useState<string>('');
   const [retryLoading, setRetryLoading] = useState<boolean>(false);
@@ -337,19 +337,12 @@ const Content: React.FC<ContentProps> = ({
         fileItem.fileSource,
         fileItem.retryOption ?? '',
         fileItem.sourceUrl,
-        localStorage.getItem('accesskey'),
-        atob(localStorage.getItem('secretkey') ?? ''),
         fileItem.name ?? '',
-        fileItem.gcsBucket ?? '',
-        fileItem.gcsBucketFolder ?? '',
         selectedNodes.map((l) => l.value),
         selectedRels.map((t) => t.value),
         selectedTokenChunkSize,
         selectedChunk_overlap,
         selectedChunks_to_combine,
-        fileItem.googleProjectId,
-        fileItem.language,
-        fileItem.accessToken,
         additionalInstructions
       );
       if (apiResponse?.status === 'Failed') {
@@ -796,7 +789,7 @@ const Content: React.FC<ContentProps> = ({
       );
       if (expiredFilesExists) {
         setShowExpirationModal(true);
-      } else if (largeFileExists && isGCSActive) {
+      } else if (largeFileExists) {
         setShowConfirmationModal(true);
       } else {
         handleGenerateGraph(selectedRows.filter((f) => isFileReadyToProcess(f, false)));
@@ -816,7 +809,7 @@ const Content: React.FC<ContentProps> = ({
       setRowSelection(stringified);
       if (largeFileExists) {
         setShowConfirmationModal(true);
-      } else if (expiredFileExists && isGCSActive) {
+      } else if (expiredFileExists) {
         setShowExpirationModal(true);
       } else {
         handleGenerateGraph(filesData.filter((f) => isFileReadyToProcess(f, false)));
