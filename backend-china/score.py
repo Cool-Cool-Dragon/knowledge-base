@@ -33,10 +33,9 @@ from src.graph_query import get_chunktext_results, get_graph_results, visualize_
 from src.logger import CustomLogger
 from src.main import (
     connection_check_and_get_vector_dimensions,
-    create_source_node_graph_url_youtube,create_source_node_graph_web_url,
-    create_graph_database_connection, create_source_node_graph_url_wikipedia,
-    extract_graph_from_file_Wikipedia,
-    extract_graph_from_file_local_file, extract_graph_from_file_youtube,
+    create_source_node_graph_web_url,
+    create_graph_database_connection,
+    extract_graph_from_file_local_file,
     extract_graph_from_web_page, failed_file_process, get_labels_and_relationtypes, get_source_list_from_graph,
     manually_cancelled_job, populate_graph_schema_from_text, set_status_retry, update_graph, upload_file
 )
@@ -169,12 +168,6 @@ async def create_source_knowledge_graph_url(
         if params.source_type == 'web-url':
             lst_file_name, success_count, failed_count = await asyncio.to_thread(
                 create_source_node_graph_web_url, graph, params)
-        elif params.source_type == 'youtube':
-            lst_file_name, success_count, failed_count = await asyncio.to_thread(
-                create_source_node_graph_url_youtube, graph, params)
-        elif params.source_type == 'Wikipedia':
-            lst_file_name, success_count, failed_count = await asyncio.to_thread(
-                create_source_node_graph_url_wikipedia, graph, params)
         else:
             return create_api_response('Failed', message='source_type is other than accepted source')
 
@@ -242,10 +235,6 @@ async def extract_knowledge_graph_from_file(
             uri_latency, result = await extract_graph_from_file_local_file(credentials, params, merged_file_path)
         elif params.source_type == 'web-url':
             uri_latency, result = await extract_graph_from_web_page(credentials, params)
-        elif params.source_type == 'youtube' and params.source_url:
-            uri_latency, result = await extract_graph_from_file_youtube(credentials, params)
-        elif params.source_type == 'Wikipedia' and params.wiki_query:
-            uri_latency, result = await extract_graph_from_file_Wikipedia(credentials, params)
         else:
             return create_api_response('Failed', message='source_type is other than accepted source')
         extract_api_time = time.time() - start_time

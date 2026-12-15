@@ -18,8 +18,6 @@ from langchain_neo4j import Neo4jGraph
 from src.create_chunks import CreateChunksofDocument
 from src.document_sources.local_file import get_documents_from_file_by_path
 from src.document_sources.web_pages import get_documents_from_web_page
-from src.document_sources.wikipedia import get_documents_from_wikipedia
-from src.document_sources.youtube import get_documents_from_youtube, get_youtube_combined_transcript
 from src.entities.source_node import sourceNode
 from src.graph_query import get_graphDB_driver
 from src.graphDB_dataAccess import graphDBdataAccess
@@ -29,7 +27,7 @@ from src.make_relationships import (
     execute_graph_query, merge_relationship_between_chunk_and_entites
 )
 from src.shared.common_fn import (
-    check_url_source, create_graph_database_connection,
+    create_graph_database_connection,
     delete_uploaded_local_file, fetch_public_url, get_chunk_and_graphDocument, get_value_from_env,
     handle_backticks_nodes_relationship_id_type, last_url_segment, normalize_neo4j_uri,
     save_graphDocuments_in_neo4j, track_token_usage
@@ -52,6 +50,7 @@ logging.basicConfig(format='%(asctime)s - %(message)s', level='INFO')
 def create_source_node_graph_web_url(graph, params):
     """
     Create a source node in the graph for a web page.
+    Supports single-page mode and crawl mode (grouped by directory).
 
     Args:
         graph: Neo4j graph connection.
@@ -63,140 +62,80 @@ def create_source_node_graph_web_url(graph, params):
     success_count=0
     failed_count=0
     lst_file_name = []
-    pages = get_documents_from_web_page(params.source_url)
-    if pages is None or len(pages)==0:
-      failed_count+=1
-      message = f"Unable to read data for given url : {params.source_url}"
-      raise LLMGraphBuilderException(message)
-    try:
-      title = pages[0].metadata['title'].strip()
-      if title:
-        graphDb_data_Access = graphDBdataAccess(graph)
-        existing_url = graphDb_data_Access.get_websource_url(title)
-        if existing_url != params.source_url:
-          title = str(title) + "-" + str(last_url_segment(params.source_url)).strip()
-      else:
-        title = last_url_segment(params.source_url)
-      language = pages[0].metadata['language']
-    except Exception:
-      title = last_url_segment(params.source_url)
-      language = "N/A"
-
-    obj_source_node = sourceNode()
-    obj_source_node.file_type = 'text'
-    obj_source_node.file_source = params.source_type
-    obj_source_node.model = params.model
-    obj_source_node.url = urllib.parse.unquote(params.source_url)
-    obj_source_node.created_at = datetime.now()
-    obj_source_node.file_name = title.strip() if isinstance(title, str) else title
-    obj_source_node.language = language
-    obj_source_node.file_size = sys.getsizeof(pages[0].page_content)
-    obj_source_node.chunkNodeCount=0
-    obj_source_node.chunkRelCount=0
-    obj_source_node.entityNodeCount=0
-    obj_source_node.entityEntityRelCount=0
-    obj_source_node.communityNodeCount=0
-    obj_source_node.communityRelCount=0
     graphDb_data_Access = graphDBdataAccess(graph)
-    graphDb_data_Access.create_source_node(obj_source_node)
-    lst_file_name.append({'fileName':obj_source_node.file_name,'fileSize':obj_source_node.file_size,'url':obj_source_node.url,'status':'Success'})
-    success_count+=1
+
+    crawl_depth = getattr(params, 'crawl_depth', None) or 0
+    max_pages = getattr(params, 'max_pages', None) or 50
+
+    if crawl_depth > 0:
+        from src.document_sources.web_pages import get_grouped_documents_from_crawl
+        grouped_pages = get_grouped_documents_from_crawl(params.source_url, crawl_depth, max_pages)
+        if not grouped_pages:
+            message = f"Unable to crawl any pages from url : {params.source_url}"
+            raise LLMGraphBuilderException(message)
+
+        for group_name, page in grouped_pages.items():
+            try:
+                obj_source_node = sourceNode()
+                obj_source_node.file_type = 'text'
+                obj_source_node.file_source = params.source_type
+                obj_source_node.model = params.model
+                obj_source_node.url = urllib.parse.unquote(params.source_url)
+                obj_source_node.created_at = datetime.now()
+                obj_source_node.file_name = group_name
+                obj_source_node.language = page.metadata.get('language', 'N/A')
+                obj_source_node.file_size = sys.getsizeof(page.page_content)
+                obj_source_node.chunkNodeCount = 0
+                obj_source_node.chunkRelCount = 0
+                obj_source_node.entityNodeCount = 0
+                obj_source_node.entityEntityRelCount = 0
+                obj_source_node.communityNodeCount = 0
+                obj_source_node.communityRelCount = 0
+                graphDb_data_Access.create_source_node(obj_source_node)
+                lst_file_name.append({'fileName': obj_source_node.file_name, 'fileSize': obj_source_node.file_size, 'url': obj_source_node.url, 'status': 'Success'})
+                success_count += 1
+            except Exception:
+                failed_count += 1
+    else:
+        pages = get_documents_from_web_page(params.source_url)
+        if pages is None or len(pages)==0:
+          failed_count+=1
+          message = f"Unable to read data for given url : {params.source_url}"
+          raise LLMGraphBuilderException(message)
+        try:
+          title = pages[0].metadata['title'].strip()
+          if title:
+            existing_url = graphDb_data_Access.get_websource_url(title)
+            if existing_url != params.source_url:
+              title = str(title) + "-" + str(last_url_segment(params.source_url)).strip()
+          else:
+            title = last_url_segment(params.source_url)
+          language = pages[0].metadata['language']
+        except Exception:
+          title = last_url_segment(params.source_url)
+          language = "N/A"
+
+        obj_source_node = sourceNode()
+        obj_source_node.file_type = 'text'
+        obj_source_node.file_source = params.source_type
+        obj_source_node.model = params.model
+        obj_source_node.url = urllib.parse.unquote(params.source_url)
+        obj_source_node.created_at = datetime.now()
+        obj_source_node.file_name = title.strip() if isinstance(title, str) else title
+        obj_source_node.language = language
+        obj_source_node.file_size = sys.getsizeof(pages[0].page_content)
+        obj_source_node.chunkNodeCount=0
+        obj_source_node.chunkRelCount=0
+        obj_source_node.entityNodeCount=0
+        obj_source_node.entityEntityRelCount=0
+        obj_source_node.communityNodeCount=0
+        obj_source_node.communityRelCount=0
+        graphDb_data_Access.create_source_node(obj_source_node)
+        lst_file_name.append({'fileName':obj_source_node.file_name,'fileSize':obj_source_node.file_size,'url':obj_source_node.url,'status':'Success'})
+        success_count+=1
+
     return lst_file_name,success_count,failed_count
   
-def create_source_node_graph_url_youtube(graph, params):
-    """
-    Create a source node in the graph for a YouTube video.
-
-    Args:
-        graph: Neo4j graph connection.
-        params: SourceScanExtractParams object.
-
-    Returns:
-        tuple: (list of file info dicts, success_count, failed_count)
-    """
-    youtube_url, language = check_url_source(source_type=params.source_type, yt_url=params.source_url)
-    success_count=0
-    failed_count=0
-    lst_file_name = []
-    obj_source_node = sourceNode()
-    obj_source_node.file_type = 'text'
-    obj_source_node.file_source = params.source_type
-    obj_source_node.model = params.model
-    obj_source_node.url = youtube_url
-    obj_source_node.created_at = datetime.now()
-    obj_source_node.chunkNodeCount=0
-    obj_source_node.chunkRelCount=0
-    obj_source_node.entityNodeCount=0
-    obj_source_node.entityEntityRelCount=0
-    obj_source_node.communityNodeCount=0
-    obj_source_node.communityRelCount=0
-    match = re.search(r'(?:v=)([0-9A-Za-z_-]{11})\s*',obj_source_node.url)
-    logging.info(f"match value: {match}")
-    obj_source_node.file_name = match.group(1)
-    transcript= get_youtube_combined_transcript(match.group(1))
-    # logging.info(f"Youtube transcript : {transcript}")
-    if transcript is None or len(transcript)==0:
-      message = f"Youtube transcript is not available for : {obj_source_node.file_name}"
-      raise LLMGraphBuilderException(message)
-    else:  
-      obj_source_node.file_size = sys.getsizeof(transcript)
-    
-    graphDb_data_Access = graphDBdataAccess(graph)
-    graphDb_data_Access.create_source_node(obj_source_node)
-    lst_file_name.append({'fileName':obj_source_node.file_name,'fileSize':obj_source_node.file_size,'url':obj_source_node.url,'status':'Success'})
-    success_count+=1
-    return lst_file_name,success_count,failed_count
-
-def create_source_node_graph_url_wikipedia(graph, params):
-    """
-    Create a source node in the graph for a Wikipedia page.
-
-    Args:
-        graph: Neo4j graph connection.
-        params: SourceScanExtractParams object.
-
-    Returns:
-        tuple: (list of file info dicts, success_count, failed_count)
-    """
-    success_count = 0
-    failed_count = 0
-    lst_file_name = []
-    wiki_query_id, language = check_url_source(source_type=params.source_type, wiki_query=params.wiki_query)
-    logging.info(f"Creating source node for {wiki_query_id.strip()}, {language}")
-
-    file_name, pages = get_documents_from_wikipedia(wiki_query_id, language)
-    if pages is None or len(pages) == 0:
-        failed_count += 1
-        message = f"Unable to read data for given Wikipedia url : {params.wiki_query}"
-        raise LLMGraphBuilderException(message)
-
-    obj_source_node = sourceNode()
-    obj_source_node.file_name = file_name.strip()
-    obj_source_node.file_type = 'text'
-    obj_source_node.file_source = params.source_type
-    obj_source_node.file_size = sys.getsizeof(pages[0].page_content)
-    obj_source_node.model = params.model
-    obj_source_node.url = urllib.parse.unquote(pages[0].metadata['source'])
-    obj_source_node.created_at = datetime.now()
-    obj_source_node.language = language
-    obj_source_node.chunkNodeCount = 0
-    obj_source_node.chunkRelCount = 0
-    obj_source_node.entityNodeCount = 0
-    obj_source_node.entityEntityRelCount = 0
-    obj_source_node.communityNodeCount = 0
-    obj_source_node.communityRelCount = 0
-
-    graphDb_data_Access = graphDBdataAccess(graph)
-    graphDb_data_Access.create_source_node(obj_source_node)
-    success_count += 1
-    lst_file_name.append({
-        'fileName': obj_source_node.file_name,
-        'fileSize': obj_source_node.file_size,
-        'url': obj_source_node.url,
-        'language': obj_source_node.language,
-        'status': 'Success'
-    })
-    return lst_file_name, success_count, failed_count
     
 async def extract_graph_from_file_local_file(credentials, params, merged_file_path):
 
@@ -228,45 +167,6 @@ async def extract_graph_from_web_page(credentials, params):
     return await processing_source(credentials, params, pages)
   else:
     return await processing_source(credentials, params, [])
-  
-async def extract_graph_from_file_youtube(credentials, params):
-  """
-  Extract graph data from a YouTube video.
-
-  Args:
-      credentials: Database credentials.
-      params: SourceScanExtractParams object.
-
-  Returns:
-      dict: Processing latency and response details.
-  """
-  if params.retry_condition in ["", None] or params.retry_condition not in [DELETE_ENTITIES_AND_START_FROM_BEGINNING, START_FROM_LAST_PROCESSED_POSITION]:
-    file_name, pages = get_documents_from_youtube(params.source_url)
-
-    if pages is None or len(pages)==0:
-      raise LLMGraphBuilderException(f'Youtube transcript is not available for file : {file_name}')
-    return await processing_source(credentials, params, pages)
-  else:
-     return await processing_source(credentials, params, [])
-    
-async def extract_graph_from_file_Wikipedia(credentials, params):
-  """
-  Extract graph data from a Wikipedia page.
-
-  Args:
-      credentials: Database credentials.
-      params: SourceScanExtractParams object.
-
-  Returns:
-      dict: Processing latency and response details.
-  """
-  if params.retry_condition in ["", None] or params.retry_condition not in [DELETE_ENTITIES_AND_START_FROM_BEGINNING, START_FROM_LAST_PROCESSED_POSITION]:
-    file_name, pages = get_documents_from_wikipedia(params.wiki_query, params.language)
-    if pages is None or len(pages)==0:
-      raise LLMGraphBuilderException(f'Wikipedia page is not available for file : {file_name}')
-    return await processing_source(credentials, params, pages)
-  else:
-    return await processing_source(credentials, params,[])
 
 async def processing_source(credentials, params, pages, merged_file_path=None, is_uploaded_from_local=None):
   """

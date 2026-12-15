@@ -2,12 +2,8 @@ import { FC, useContext, useState } from 'react';
 import { ChunkProps } from '../../types';
 import { Flex, LoadingSpinner, TextLink, Typography } from '@neo4j-ndl/react';
 import { DocumentTextIconOutline, ExploreIcon, GlobeAltIconOutline } from '@neo4j-ndl/react/icons';
-import wikipedialogo from '../../assets/images/wikipedia.svg';
-import youtubelogo from '../../assets/images/youtube.svg';
-import gcslogo from '../../assets/images/gcs.webp';
-import s3logo from '../../assets/images/s3logo.png';
 import ReactMarkdown from 'react-markdown';
-import { generateYouTubeLink, getLogo, isAllowedHost } from '../../utils/Utils';
+import { getLogo, isAllowedHost } from '../../utils/Utils';
 import { ThemeWrapperContext } from '../../context/ThemeWrapper';
 import GraphViewModal from '../Graph/GraphViewModal';
 import { handleGraphNodeClick } from './chatInfo';
@@ -82,9 +78,9 @@ const ChunkInfo: FC<ChunkProps> = ({ loading, chunks, mode }) => {
                 ) : chunk?.url && chunk?.start_time ? (
                   <>
                     <div className='flex! flex-row justiy-between items-center gap-1'>
-                      <img src={youtubelogo} width={20} height={20} className='mr-2' alt='youtube-source-logo' />
+                      <img src={getLogo(themeUtils.colorMode)['web-url']} width={20} height={20} className='mr-2' alt='youtube-source-logo' />
                       <TextLink
-                        href={generateYouTubeLink(chunk?.url, chunk?.start_time)}
+                        href={chunk?.url}
                         type={'external'}
                         htmlAttributes={{
                           target: '_blank',
@@ -120,7 +116,7 @@ const ChunkInfo: FC<ChunkProps> = ({ loading, chunks, mode }) => {
                 ) : chunk?.url && new URL(chunk.url).host === 'wikipedia.org' ? (
                   <>
                     <div className='flex! flex-row justiy-between items-center gap-1'>
-                      <img src={wikipedialogo} width={20} height={20} className='mr-2' alt='wikipedia-source-logo' />
+                      <img src={getLogo(themeUtils.colorMode)['web-url']} width={20} height={20} className='mr-2' alt='wikipedia-source-logo' />
                       <Typography variant='subheading-medium'>{chunk?.fileName}</Typography>
                     </div>
                     {mode !== 'global search+vector+fulltext' &&
@@ -147,7 +143,7 @@ const ChunkInfo: FC<ChunkProps> = ({ loading, chunks, mode }) => {
                 ) : chunk?.url && new URL(chunk.url).host === 'storage.googleapis.com' ? (
                   <>
                     <div className='flex! flex-row justiy-between items-center gap-1'>
-                      <img src={gcslogo} width={20} height={20} className='mr-2' alt='gcs-source-logo' />
+                      <img src={getLogo(themeUtils.colorMode)['web-url']} width={20} height={20} className='mr-2' alt='gcs-source-logo' />
                       <Typography variant='subheading-medium'>{chunk?.fileName}</Typography>
                     </div>
                     {mode !== 'global search+vector+fulltext' &&
@@ -172,7 +168,7 @@ const ChunkInfo: FC<ChunkProps> = ({ loading, chunks, mode }) => {
                 ) : chunk?.url && chunk?.url.startsWith('s3://') ? (
                   <>
                     <div className='flex! flex-row  justiy-between items-center gap-1'>
-                      <img src={s3logo} width={20} height={20} className='mr-2' alt='s3-source-logo' />
+                      <img src={getLogo(themeUtils.colorMode)['web-url']} width={20} height={20} className='mr-2' alt='s3-source-logo' />
                       <Typography variant='subheading-medium'>{chunk?.fileName}</Typography>
                     </div>
                     {mode !== 'global search+vector+fulltext' &&

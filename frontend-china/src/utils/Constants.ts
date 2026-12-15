@@ -6,7 +6,7 @@ import schemaExamples from '../assets/newSchema.json';
 export const APP_SOURCES =
   import.meta.env.VITE_REACT_APP_SOURCES && import.meta.env.VITE_REACT_APP_SOURCES !== ''
     ? (import.meta.env.VITE_REACT_APP_SOURCES?.split(',') as string[])
-    : ['s3', 'local', 'wiki', 'youtube', 'web'];
+    : ['local', 'web'];
 
 export const llms = import.meta.env?.VITE_LLM_MODELS?.trim()
   ? (import.meta.env.VITE_LLM_MODELS.split(',') as string[])
@@ -214,9 +214,6 @@ export const buttonCaptions = {
   deleteFiles: '删除文件',
   generateGraph: '生成图谱',
   dropzoneSpan: '文档、图片、非结构化文本',
-  youtube: 'YouTube',
-  gcs: 'GCS',
-  amazon: 'Amazon S3',
   noLables: '数据库中未找到标签',
   dropYourCreds: '将 neo4j 凭证文件拖放到此处',
   analyze: '分析文本以提取图谱模式',

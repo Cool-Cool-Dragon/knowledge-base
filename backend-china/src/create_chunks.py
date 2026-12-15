@@ -4,7 +4,6 @@ from langchain_core.documents import Document
 from langchain_neo4j import Neo4jGraph
 from langchain_text_splitters import TokenTextSplitter
 
-from src.document_sources.youtube import get_calculated_timestamps, get_chunks_with_timestamps
 from src.shared.common_fn import get_value_from_env
 
 logging.basicConfig(format="%(asctime)s - %(message)s", level="INFO")
@@ -55,18 +54,7 @@ class CreateChunksofDocument:
                 for chunk in text_splitter.split_documents([document]):
                     chunks.append(Document(page_content=chunk.page_content, metadata={'page_number': page_number}))
         elif 'length' in first_metadata:
-            # YouTube transcript or similar
-            if len(self.pages) == 1 or (len(self.pages) > 1 and self.pages[1].page_content.strip() == ''):
-                match = re.search(r'(?:v=)([0-9A-Za-z_-]{11})\s*', self.pages[0].metadata.get('source', ''))
-                youtube_id = match.group(1) if match else None
-                chunks_without_time_range = text_splitter.split_documents([self.pages[0]])
-                if youtube_id:
-                    chunks = get_calculated_timestamps(chunks_without_time_range, youtube_id)
-                else:
-                    chunks = chunks_without_time_range
-            else:
-                chunks_without_time_range = text_splitter.split_documents(self.pages)
-                chunks = get_chunks_with_timestamps(chunks_without_time_range)
+            chunks = text_splitter.split_documents(self.pages)
         else:
             logging.info("No metadata found for pages, proceeding with normal chunking")
             chunks = text_splitter.split_documents(self.pages)

@@ -17,7 +17,6 @@ import { healthStatus } from '../../services/HealthStatus';
 import { verifyAuthAPI } from '../../services/AuthVerify';
 import { useAuth0 } from '@auth0/auth0-react';
 import { showErrorToast } from '../../utils/Toasts';
-import { APP_SOURCES } from '../../utils/Constants';
 import { createDefaultFormData } from '../../API/Index';
 import LoadDBSchemaDialog from '../Popups/GraphEnhancementDialog/EnitityExtraction/LoadExistingSchema';
 import PredefinedSchemaDialog from '../Popups/GraphEnhancementDialog/EnitityExtraction/PredefinedSchemaDialog';
@@ -254,18 +253,6 @@ const PageLayout: React.FC = () => {
 
   const { cancel } = useSpeechSynthesis();
   const { setActiveSpotlight } = useSpotlightContext();
-  const isYoutubeOnly = useMemo(
-    () => APP_SOURCES.includes('youtube') && !APP_SOURCES.includes('wiki') && !APP_SOURCES.includes('web'),
-    []
-  );
-  const isWikipediaOnly = useMemo(
-    () => APP_SOURCES.includes('wiki') && !APP_SOURCES.includes('youtube') && !APP_SOURCES.includes('web'),
-    []
-  );
-  const isWebOnly = useMemo(
-    () => APP_SOURCES.includes('web') && !APP_SOURCES.includes('youtube') && !APP_SOURCES.includes('wiki'),
-    []
-  );
   const { messages, setClearHistoryData, clearHistoryData, setMessages, setIsDeleteChatLoading } = useMessageContext();
   const isFirstTimeUser = useMemo(() => localStorage.getItem('neo4j.connection') === null, []);
 
@@ -775,9 +762,6 @@ const PageLayout: React.FC = () => {
 
           <Suspense fallback={<FallBackDialog />}>
             <GenericModal
-              isOnlyYoutube={isYoutubeOnly}
-              isOnlyWikipedia={isWikipediaOnly}
-              isOnlyWeb={isWebOnly}
               open={showGenericModal}
               closeHandler={toggleGenericModal}
             />

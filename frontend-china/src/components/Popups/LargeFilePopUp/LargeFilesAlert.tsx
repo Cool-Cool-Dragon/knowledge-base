@@ -6,13 +6,8 @@ import { FC, useContext, useMemo } from 'react';
 import { chunkSize } from '../../../utils/Constants';
 import BellImage from '../../../assets/images/Stopwatch-blue.svg';
 import AlertIcon from '../../Layout/AlertIcon';
-import wikipedialogo from '../../../assets/images/wikipedia.svg';
-import wikipediadark from '../../../assets/images/wikipedia-darkmode.svg';
-import youtubelogo from '../../../assets/images/youtube.svg';
 import weblogo from '../../../assets/images/web.svg';
 import webdarkmode from '../../../assets/images/web-darkmode.svg';
-import gcslogo from '../../../assets/images/gcs.webp';
-import s3logo from '../../../assets/images/s3logo.png';
 import { calculateProcessingTime } from '../../../utils/Utils';
 import { ThemeWrapperContext } from '../../../context/ThemeWrapper';
 
@@ -21,10 +16,6 @@ const LargeFilesAlert: FC<LargefilesProps> = ({ Files, handleToggle, checked }) 
 
   const imageIcon: Record<string, string> = useMemo(
     () => ({
-      Wikipedia: colorMode === 'dark' ? wikipedialogo : wikipediadark,
-      'gcs bucket': gcslogo,
-      youtube: youtubelogo,
-      's3 bucket': s3logo,
       'web-url': colorMode === 'light' ? weblogo : webdarkmode,
     }),
     [colorMode]

@@ -242,23 +242,23 @@ RETURN
 
 ## CHAT SETUP
 CHAT_MAX_TOKENS = 50000
-CHAT_SEARCH_KWARG_SCORE_THRESHOLD = 0.5
+CHAT_SEARCH_KWARG_SCORE_THRESHOLD = 0.7
 CHAT_DOC_SPLIT_SIZE = 3000
 CHAT_EMBEDDING_FILTER_SCORE_THRESHOLD = 0.10
 
-DEFAULT_DOCUMENT_LIMIT = 20
+DEFAULT_DOCUMENT_LIMIT = 5
 
 CHAT_DOCUMENT_LIMIT = {
     # China LLM Providers
-    "qwen_max": 8,
-    "qwen_plus": 8,
-    "qwen_turbo": 8,
-    "qwen_long": 8,
-    "deepseek_v3": 8,
-    "deepseek_r1": 8,
-    "spark_max": 8,
-    "spark_plus": 8,
-    "spark_lite": 8,
+    "qwen_max": 4,
+    "qwen_plus": 4,
+    "qwen_turbo": 4,
+    "qwen_long": 4,
+    "deepseek_v3": 4,
+    "deepseek_r1": 4,
+    "spark_max": 4,
+    "spark_plus": 4,
+    "spark_lite": 4,
 } 
 
 ### CHAT TEMPLATES 
@@ -772,7 +772,7 @@ CHAT_MODE_CONFIG_MAP= {
             "top_k": VECTOR_SEARCH_TOP_K,
             "index_name": "vector",
             "keyword_index": "keyword",
-            "document_filter": False,            
+            "document_filter": True,
             "node_label": "Chunk",
             "embedding_node_property":"embedding",
             "text_node_properties":["text"],

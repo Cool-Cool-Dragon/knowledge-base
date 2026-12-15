@@ -31,15 +31,22 @@ const urlScanAPI = async (props: ScanProps, userCredentials: UserCredentials) =>
     if (props?.access_token) {
       formData.append('access_token', props.access_token);
     }
+    if (props.crawl_depth != null && props.crawl_depth > 0) {
+      formData.append('crawl_depth', String(props.crawl_depth));
+    }
+    if (props.max_pages != null && props.max_pages > 0) {
+      formData.append('max_pages', String(props.max_pages));
+    }
 
+    const isCrawl = props.crawl_depth != null && props.crawl_depth > 0;
     const response: ServerResponse = await api.post(`/url/scan`, formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
+      timeout: isCrawl ? 300000 : 30000,
     });
     return response;
   } catch (error) {
-    console.log('Error uploading file:', error);
     throw error;
   }
 };

@@ -15,14 +15,8 @@ import {
   UserDefinedGraphSchema,
   TupleType,
 } from '../types';
-import Wikipediadarkmode from '../assets/images/wikipedia-darkmode.svg';
-import Wikipediadlogo from '../assets/images/wikipedia.svg';
 import webdarklogo from '../assets/images/web-darkmode.svg';
 import weblogo from '../assets/images/web.svg';
-import youtubedarklogo from '../assets/images/youtube-darkmode.svg';
-import youtubelightlogo from '../assets/images/youtube-lightmode.svg';
-import s3logo from '../assets/images/s3logo.png';
-import gcslogo from '../assets/images/gcs.webp';
 
 export const chatModeLables = {
   vector: '向量',
@@ -46,26 +40,10 @@ export const url = () => {
   return !url || !url.match('/$') ? url : url.substring(0, url.length - 1);
 };
 
-// validation check for s3 bucket url
-export const validation = (url: string) => {
-  return url.trim() != '' && /^s3:\/\/([^/]+)\/?$/.test(url) != false;
-};
-
-export const wikiValidation = (url: string) => {
-  return url.trim() != '' && /https:\/\/([a-zA-Z]{2,3})\.wikipedia\.org\/wiki\/(.*)/gm.test(url) != false;
-};
 export const webLinkValidation = (url: string) => {
   return (
     url.trim() != '' &&
     /(http(s)?:\/\/.)?(www\.)?[-a-zA-Z0-9@:%._~#=]{2,256}\.[a-z]{2,6}\b([-a-zA-Z0-9@:%_.~#?&//=]*)/g.test(url) != false
-  );
-};
-export const youtubeLinkValidation = (url: string) => {
-  return (
-    url.trim() != '' &&
-    /^(?:https?:\/\/)?(?:www\.)?(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|shorts\/|watch\?v=|watch\?.+&v=))((\w|-){11})(?:\S+)?$/.test(
-      url
-    ) != false
   );
 };
 // Status indicator icons to status column
@@ -480,19 +458,11 @@ export const getDescriptionForChatMode = (mode: string): string => {
 export const getLogo = (mode: string): Record<string, string> => {
   if (mode === 'light') {
     return {
-      Wikipedia: Wikipediadarkmode,
       'web-url': webdarklogo,
-      's3 bucket': s3logo,
-      youtube: youtubedarklogo,
-      'gcs bucket': gcslogo,
     };
   }
   return {
-    Wikipedia: Wikipediadlogo,
     'web-url': weblogo,
-    's3 bucket': s3logo,
-    youtube: youtubelightlogo,
-    'gcs bucket': gcslogo,
   };
 };
 

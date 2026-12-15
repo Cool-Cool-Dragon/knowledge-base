@@ -1,4 +1,4 @@
-import { Banner, Box, Button, Flex, TextInput } from '@neo4j-ndl/react';
+import { Banner, Box, Button, Flex, LoadingSpinner, TextInput } from '@neo4j-ndl/react';
 import { CustomInput } from '../../types';
 
 export default function CustomSourceInput({
@@ -74,7 +74,7 @@ export default function CustomSourceInput({
             重置
           </Button>
           <Button onClick={() => submitHandler(value)} size='medium' isDisabled={disabledCheck}>
-            提交
+            {disabledCheck ? <LoadingSpinner size='small' /> : '提交'}
           </Button>
         </div>
       </Flex>

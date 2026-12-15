@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { Drawer, Flex, StatusIndicator, Typography, useMediaQuery } from '@neo4j-ndl/react';
 import DropZone from '../DataSources/Local/DropZone';
 import CustomAlert from '../UI/Alert';
@@ -21,18 +21,6 @@ const DrawerDropzone: React.FC<DrawerProps> = ({
   const isLargeDesktop = useMediaQuery('(min-width:1440px)');
   const { filesData } = useFileContext();
   const isAuthEnabled = import.meta.env.VITE_SKIP_AUTH !== 'true';
-  const isYoutubeOnly = useMemo(
-    () => APP_SOURCES.includes('youtube') && !APP_SOURCES.includes('wiki') && !APP_SOURCES.includes('web'),
-    []
-  );
-  const isWikipediaOnly = useMemo(
-    () => APP_SOURCES.includes('wiki') && !APP_SOURCES.includes('youtube') && !APP_SOURCES.includes('web'),
-    []
-  );
-  const isWebOnly = useMemo(
-    () => APP_SOURCES.includes('web') && !APP_SOURCES.includes('youtube') && !APP_SOURCES.includes('wiki'),
-    []
-  );
   if (!isLargeDesktop) {
     return null;
   }
@@ -81,13 +69,10 @@ const DrawerDropzone: React.FC<DrawerProps> = ({
                           <DropZone />
                         </div>
                       )}
-                      {APP_SOURCES.some((source) => ['youtube', 'wiki', 'web'].includes(source)) && (
+                      {APP_SOURCES.includes('web') && (
                         <div className='outline-dashed imageBg w-[245px]'>
                           <GenericButton openModal={toggleGenericModal} />
                           <GenericModal
-                            isOnlyYoutube={isYoutubeOnly}
-                            isOnlyWikipedia={isWikipediaOnly}
-                            isOnlyWeb={isWebOnly}
                             open={showGenericModal}
                             closeHandler={toggleGenericModal}
                           />
@@ -125,13 +110,10 @@ const DrawerDropzone: React.FC<DrawerProps> = ({
                       <DropZone />
                     </div>
                   )}
-                  {APP_SOURCES.some((source) => ['youtube', 'wiki', 'web'].includes(source)) && (
+                  {APP_SOURCES.includes('web') && (
                     <div className='outline-dashed imageBg w-[245px]'>
                       <GenericButton openModal={toggleGenericModal} />
                       <GenericModal
-                        isOnlyYoutube={isYoutubeOnly}
-                        isOnlyWikipedia={isWikipediaOnly}
-                        isOnlyWeb={isWebOnly}
                         open={showGenericModal}
                         closeHandler={toggleGenericModal}
                       />

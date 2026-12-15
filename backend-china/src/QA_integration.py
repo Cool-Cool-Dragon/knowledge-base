@@ -718,8 +718,6 @@ def QA_RAG(graph, model, question, document_names, mode, email=None, uri=None, e
     logging.info(f"Chat Mode: {mode}")
 
     session_id = get_user_session_id(email, uri)
-    print(f"session Id from DB {session_id}")
-    print(f"Session ID for user {email} and db_url {uri}: {session_id}")
     history = create_neo4j_chat_message_history(graph, session_id, email, uri)
     messages = history.messages
 

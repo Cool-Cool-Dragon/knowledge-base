@@ -1,82 +1,117 @@
-# 项目概述
-基于大语言模型和知识图谱的端到端知识库构建系统。支持文档上传、智能分块、实体关系抽取、图谱存储与检索增强生成（RAG）问答，提供 从非结构化数据到结构化知识的全链路处理。
+# 知识库系统 - 后端
 
-## 前置条件
-
-- Python 3.12 或更高版本
-- pip（Python 包管理器）
+基于 FastAPI 的知识图谱构建后端，支持文档解析、网页爬取、LLM 实体关系抽取、Neo4j 图谱存储和 RAG 问答。
 
 ## 功能特性
 
-- **API 接口**：本项目提供多种 API 接口来执行特定任务。
-- **数据验证**：利用 FastAPI 的数据验证和序列化功能。
-- **交互式文档**：通过 Swagger UI 和 ReDoc 访问交互式 API 文档。
-
-## 快速开始
-
-按照以下步骤在本地设置并运行项目：
-
-1. 克隆仓库：
-
-> git clone https://github.com/neo4j-labs/llm-graph-builder.git
-
-> cd llm-graph-builder
-
-2. 创建虚拟环境（推荐）：
-
-> python3.12 -m venv venv
-> source venv/bin/activate  # Windows 系统：venv\Scripts\activate
-
-3. 安装依赖：
-
-> pip install -r requirements.txt
-
-## 使用 Uvicorn 运行后端项目
-
-启动服务器：
-
-> uvicorn score:app --reload
-
-## 使用 Docker 运行项目
+- **文档解析**：支持 PDF、Word、TXT、HTML 等格式的本地文件上传
+- **网页爬取**：输入网址自动爬取子页面，按目录分组导入（支持深度 1-3，最多 200 页）
+- **知识图谱构建**：LLM 驱动的实体/关系抽取，支持多种中国 LLM（通义千问、DeepSeek、Spark）
+- **向量检索**：Qwen Embedding + Neo4j 向量索引，支持混合检索（向量 + 全文 + 图谱）
+- **RAG 问答**：多轮对话、上下文感知、检索增强生成
+- **评估指标**：RAGAS 评估框架集成
+- **SSRF 防护**：所有外部 URL 请求经过公网 IP 验证
 
 ## 前置条件
 
-开始前请确保以下软件已安装在您的机器上
+- Python 3.12+
+- Neo4j 5.x 数据库
+- LLM API 密钥（通义千问/DeepSeek/Spark 等）
 
-Docker: https://www.docker.com/
+## 快速开始
 
-1. 构建 Docker 镜像
-   > docker build -t your_image_name .
-   
-   将 `your_image_name` 替换为有意义的镜像名称
+```bash
+# 创建虚拟环境
+python3.12 -m venv venv
+source venv/bin/activate
 
-2. 运行 Docker 容器
-   > docker run -it -p 8000:8000 your_image_name
-   
-   将 `8000` 替换为所需的端口号。
+# 安装依赖
+pip install -r requirements.txt
 
-## 访问 API 文档
+# 配置环境变量
+cp example.env .env
+# 编辑 .env 填入 Neo4j 连接信息和 LLM API 密钥
 
-打开浏览器并访问：
-- http://127.0.0.1:8000/docs 使用 Swagger UI
-- http://127.0.0.1:8000/redocs 使用 ReDoc。
+# 启动开发服务器
+uvicorn score:app --reload
+
+# 生产部署
+gunicorn score:app --workers 8 --threads 8 \
+  --worker-class uvicorn.workers.UvicornWorker \
+  --bind 0.0.0.0:8000 --timeout 300
+```
+
+## 核心配置
+
+| 环境变量 | 说明 | 默认值 |
+|----------|------|--------|
+| `NEO4J_URI` | Neo4j 连接地址 | - |
+| `NEO4J_USERNAME` | Neo4j 用户名 | - |
+| `NEO4J_PASSWORD` | Neo4j 密码 | - |
+| `LLM_MODEL_CONFIG_*` | LLM 模型配置 | - |
+| `EMBEDDING_MODEL` | Embedding 模型 | `all-MiniLM-L6-v2` |
+| `EMBEDDING_PROVIDER` | Embedding 提供方 | local |
+| `EFFECTIVE_SEARCH_RATIO` | 检索扩大比例 | 3 |
+
+## API 端点
+
+| 端点 | 方法 | 说明 |
+|------|------|------|
+| `/health` | GET | 健康检查 |
+| `/connect` | POST | 连接 Neo4j |
+| `/upload` | POST | 上传本地文件 |
+| `/url/scan` | POST | 扫描网页 URL（支持爬取模式） |
+| `/extract` | POST | 提取知识图谱 |
+| `/generate` | POST | RAG 问答 |
+| `/document_status/{name}` | GET | 查询处理状态 |
+| `/sources` | GET | 获取已导入源列表 |
+| `/delete` | POST | 删除源文件 |
+
+详细 API 文档：启动后访问 http://127.0.0.1:8000/docs
 
 ## 项目结构
 
-`score.py`：FastAPI 应用的入口文件
+```
+backend-china/
+├── score.py                  # FastAPI 入口
+├── src/
+│   ├── main.py              # 核心业务逻辑（上传、扫描、提取）
+│   ├── QA_integration.py    # RAG 问答管线
+│   ├── llm.py               # LLM 工厂（多模型支持）
+│   ├── create_chunks.py     # 文档分块
+│   ├── make_relationships.py # 向量索引和关系构建
+│   ├── graphDB_dataAccess.py # Neo4j 数据访问层
+│   ├── communities.py       # 社区检测
+│   ├── ragas_eval.py        # RAGAS 评估
+│   ├── document_sources/    # 文档源处理
+│   │   ├── local_file.py    # 本地文件解析
+│   │   └── web_pages.py     # 网页抓取 + 爬取
+│   ├── entities/            # 数据模型
+│   └── shared/              # 工具函数、常量、SSRF 防护
+├── requirements.txt
+└── example.env
+```
 
-## 配置
+## 网页爬取功能
 
-更新 `.env` 文件中的环境变量。参考 backend 文件夹中的 example.env 获取更多配置说明。
+`/url/scan` 端点支持爬取模式参数：
 
-`OPENAI_API_KEY`：使用 OpenAI 嵌入时的 OpenAI 密钥
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| `source_url` | string | 起始 URL |
+| `source_type` | string | `web-url` |
+| `crawl_depth` | int | 爬取深度（1-3），0 或不传为单页模式 |
+| `max_pages` | int | 最大爬取页数（20-200），默认 50 |
 
-`NEO4J_URI`：Neo4j 数据库连接地址
+爬取结果按 URL 一级目录分组，每组创建一个独立的 Document 源节点。
 
-`NEO4J_USERNAME`：Neo4j 数据库用户名
+## Docker 部署
 
-`NEO4J_PASSWORD`：Neo4j 数据库密码
+```bash
+docker build -t knowledge-base-backend .
+docker run -d -p 8000:8000 --env-file .env knowledge-base-backend
+```
 
 ## 联系方式
 
-如有问题或需要支持，请联系：coolcooldragon@hotmail.com
+coolcooldragon@hotmail.com

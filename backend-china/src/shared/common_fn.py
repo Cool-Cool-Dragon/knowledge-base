@@ -10,7 +10,7 @@ from src.entities.user_credential import Neo4jCredentials
 from transformers import AutoTokenizer, AutoModel
 from langchain_huggingface import HuggingFaceEmbeddings
 from threading import Lock, RLock
-from urllib.parse import urlparse,parse_qs
+from urllib.parse import urlparse
 from src.shared.llm_graph_builder_exception import LLMGraphBuilderException
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_openai import OpenAIEmbeddings
@@ -215,48 +215,6 @@ def fetch_public_url(url: str, session: requests.Session = None, max_redirects: 
             continue
         return response, current_url
     raise ValueError("Too many redirects")
-
-
-def create_youtube_url(url):
-    you_tu_url = "https://www.youtube.com/watch?v="
-    u_pars = urlparse(url)
-    quer_v = parse_qs(u_pars.query).get('v')
-    if quer_v:
-      return  you_tu_url + quer_v[0].strip()
-
-    pth = u_pars.path.split('/')
-    if pth:
-      return you_tu_url + pth[-1].strip()
-
-def check_url_source(source_type, yt_url:str=None, wiki_query:str=None):
-    language=''
-    try:
-      logging.info(f"incoming URL: {yt_url}")
-      if source_type == 'youtube':
-        if re.match(r'(?:https?:\/\/)?(?:www\.)?youtu\.?be(?:\.com)?\/?.*(?:watch|embed|shorts)?(?:.*v=|v\/|\/)([\w\-_]+)\&?',yt_url.strip()):
-          youtube_url = create_youtube_url(yt_url.strip())
-          logging.info(youtube_url)
-          return youtube_url,language
-        else:
-          raise Exception('Incoming URL is not youtube URL')
-      
-      elif  source_type == 'Wikipedia':
-        wiki_query_id=''
-
-        wikipedia_url_regex = r'https?:\/\/(www\.)?([a-zA-Z]{2,3})\.wikipedia\.org\/wiki\/(.*)'
-        
-        match = re.search(wikipedia_url_regex, wiki_query.strip())
-        if match:
-                language = match.group(2)
-                wiki_query_id = match.group(3).split('#')[0]
-        else:
-            raise Exception(f'Not a valid wikipedia url: {wiki_query} ')
-
-        logging.info(f"wikipedia query id = {wiki_query_id}")     
-        return wiki_query_id, language     
-    except Exception as e:
-      logging.error(f"Error in recognize URL: {e}")
-      raise Exception(e)
 
 
 def get_chunk_and_graphDocument(graph_document_list, chunkId_chunkDoc_list):

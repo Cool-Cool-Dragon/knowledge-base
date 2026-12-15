@@ -9,10 +9,7 @@ import { getEmbeddingModel } from '../utils/EmbeddingConfigUtils';
 export default function useSourceInput(
   validator: (e: string) => boolean,
   setIsLoading: React.Dispatch<React.SetStateAction<boolean>>,
-  fileSource: string,
-  isWikiQuery?: boolean,
-  isYoutubeLink?: boolean,
-  isWebLink?: boolean
+  fileSource: string
 ) {
   const [inputVal, setInputVal] = useState<string>('');
   const [isValid, setIsValid] = useState<boolean>(false);
@@ -46,7 +43,7 @@ export default function useSourceInput(
   }, []);
 
   const submitHandler = useCallback(
-    async (url: string) => {
+    async (url: string, extraParams?: Partial<ScanProps>) => {
       const defaultValues: CustomFileBase = {
         processingTotalTime: 0,
         status: 'New',
@@ -79,16 +76,14 @@ export default function useSourceInput(
         try {
           setStatus('info');
           setIsLoading(true);
-          setStatusMessage('Scanning...');
+          const isCrawl = extraParams?.crawl_depth && extraParams.crawl_depth > 0;
+          setStatusMessage(isCrawl ? '正在爬取网站，请稍候（可能需要1-2分钟）...' : '扫描中...');
           const params: ScanProps = {
             model: model,
             source_type: fileSource,
+            ...extraParams,
           };
-          if (isWikiQuery) {
-            params.wikiquery = url.trim();
-          } else if (isYoutubeLink || isWebLink) {
-            params.urlParam = url.trim();
-          }
+          params.urlParam = url.trim();
           const apiResponse = await urlScanAPI(params, userCredentials);
           setIsLoading(false);
           setStatus('success');
@@ -108,15 +103,16 @@ export default function useSourceInput(
           if (apiResCheck) {
             setStatus('info');
             setStatusMessage(
-              `Successfully Created Source Node for ${apiResponse.data.success_count} and Failed for ${apiResponse.data.failed_count} ${fileSource} Link`
+              `成功创建 ${apiResponse.data.success_count} 个来源节点，${apiResponse.data.failed_count} 个失败`
             );
           } else if (apiResponse?.data?.success_count) {
+            setStatus('success');
             setStatusMessage(
-              `Successfully Created Source Node for ${apiResponse.data.success_count} ${fileSource} Link`
+              `成功创建 ${apiResponse.data.success_count} 个来源节点`
             );
           } else {
             setStatus('danger');
-            setStatusMessage(`Failed to Create Source Node for ${apiResponse.data.failed_count} ${fileSource} Link`);
+            setStatusMessage(`创建来源节点失败`);
           }
 
           const copiedFilesData: CustomFile[] = [...filesData];
@@ -135,9 +131,6 @@ export default function useSourceInput(
                   // total_pages: 1,
                   ...defaultValues,
                 };
-                if (isWikiQuery) {
-                  baseValues.wikiQuery = item.fileName;
-                }
                 copiedFilesData.unshift(baseValues);
               } else {
                 const tempFileData = copiedFilesData[filedataIndex];
@@ -165,7 +158,8 @@ export default function useSourceInput(
         } catch (error) {
           setIsLoading(false);
           setStatus('danger');
-          setStatusMessage('Some Error Occurred or Please Check your Instance Connection');
+          const isTimeout = (error as any)?.code === 'ECONNABORTED' || (error as any)?.message?.includes('timeout');
+          setStatusMessage(isTimeout ? '请求超时，请减少爬取深度或页面数量后重试' : '请求失败，请检查网络连接');
         }
       } else {
         setStatus('danger');
@@ -177,10 +171,10 @@ export default function useSourceInput(
       }
       setTimeout(() => {
         setStatus('unknown');
-      }, 3000);
+      }, 8000);
     },
 
-    [filesData, isWikiQuery, isYoutubeLink, isWebLink, isValid, fileSource, model]
+    [filesData, isValid, fileSource, model]
   );
 
   return {

@@ -334,6 +334,8 @@ export interface ScanProps {
   wikiquery?: string;
   source_type?: string;
   access_token?: string;
+  crawl_depth?: number;
+  max_pages?: number;
 }
 export type alertStateType = {
   showAlert: boolean;
