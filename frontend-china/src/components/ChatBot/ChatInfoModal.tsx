@@ -87,8 +87,8 @@ const ChatInfoModal: React.FC<chatInfoMessage> = ({
   );
   const [, copy] = useCopyToClipboard();
   const [copiedText, setcopiedText] = useState<boolean>(false);
-  const [showMetricsTable] = useState<boolean>(Boolean(metricDetails));
-  const [showMultiModeMetrics] = useState<boolean>(Boolean(multiModelMetrics.length));
+  const showMetricsTable = Boolean(metricDetails);
+  const showMultiModeMetrics = Boolean(multiModelMetrics?.length);
   const [multiModeError, _setMultiModeError] = useState<string>('');
   const [enableReference, setEnableReference] = useState<boolean>(false);
   const [reference, setReference] = useState<string>('');
@@ -164,10 +164,11 @@ const ChatInfoModal: React.FC<chatInfoMessage> = ({
         _setMultiModeError(response.data?.error ?? '评估失败');
         saveMetrics({ error: response.data?.error ?? '评估失败' });
       } else {
-        const data = response.data?.data;
-        if (data) {
+        const responseData = response.data?.data;
+        if (responseData) {
           if (isMultiModes) {
-            const metrics: multimodelmetric[] = Object.entries(data).map(
+            // 多模式：数据格式为 { "mode1": {metrics}, "mode2": {metrics} }
+            const metrics: multimodelmetric[] = Object.entries(responseData).map(
               ([modeKey, modeData]: [string, any]) => ({
                 ...modeData,
                 mode: modeKey,
@@ -175,7 +176,10 @@ const ChatInfoModal: React.FC<chatInfoMessage> = ({
             );
             saveMultimodemetrics(metrics);
           } else {
-            saveMetrics(data as any);
+            // 单模式：数据格式为 { "mode": {metrics} }，需要取第一个模式的指标
+            const firstMode = Object.keys(responseData)[0];
+            const metricsData = responseData[firstMode];
+            saveMetrics(metricsData as any);
           }
         }
       }

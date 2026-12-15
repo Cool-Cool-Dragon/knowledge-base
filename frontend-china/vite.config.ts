@@ -14,7 +14,7 @@ export default defineConfig({
       'cytoscape-cose-bilkent',
       'bin-pack',
       '@neo4j-bloom/dagre',
-      'graphlib',``
+      'graphlib',
       '@segment/facade',
       'lodash',
       'concaveman'
