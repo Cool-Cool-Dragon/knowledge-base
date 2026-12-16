@@ -44,7 +44,7 @@ export default class ErrorBoundary extends React.Component<any, any> {
                 : [
                     {
                       label: '文档',
-                      href: 'https://github.com/neo4j-labs/llm-graph-builder',
+                      href: 'https://github.com/Cool-Cool-Dragon/knowledge-base',
                       target: '_blank',
                     },
                   ]

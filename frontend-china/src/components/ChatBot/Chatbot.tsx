@@ -35,17 +35,15 @@ import { v4 as uuidv4 } from 'uuid';
 import { useFileContext } from '../../context/UsersFiles';
 import { useCredentials } from '../../context/UserCredentials';
 import clsx from 'clsx';
-import ReactMarkdown from 'react-markdown';
 import { buttonCaptions } from '../../utils/Constants';
 import useSpeechSynthesis from '../../hooks/useSpeech';
 import ButtonWithToolTip from '../UI/ButtonWithToolTip';
 import FallBackDialog from '../UI/FallBackDialog';
+import RichMarkdown from '../UI/RichMarkdown';
 import { downloadClickHandler, getDateTime, shouldShowTokenTracking } from '../../utils/Utils';
 import ChatModesSwitch from './ChatModesSwitch';
 import CommonActions from './CommonChatActions';
 import Loader from '../../utils/Loader';
-import remarkGfm from 'remark-gfm';
-import rehypeRaw from 'rehype-raw';
 const InfoModal = lazy(() => import('./ChatInfoModal'));
 if (typeof window !== 'undefined') {
   if (!sessionStorage.getItem('session_id')) {
@@ -493,17 +491,14 @@ const Chatbot: FC<ChatbotProps> = (props) => {
                         chat.isLoading && index === listMessages.length - 1 && chat.user === 'chatbot' ? 'loader' : ''
                       }`}
                     >
-                      <div
+                      <RichMarkdown
+                        content={chat.modes[chat.currentMode]?.message || ''}
                         className={
                           !isFullScreen
                             ? 'max-w-[250px] prose prose-sm sm:prose lg:prose-lg xl:prose-xl'
                             : 'prose prose-sm sm:prose lg:prose-lg xl:prose-xl max-w-none'
                         }
-                      >
-                        <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw] as any}>
-                          {chat.modes[chat.currentMode]?.message || ''}
-                        </ReactMarkdown>
-                      </div>
+                      />
                     </div>
                     <div>
                       <div>

@@ -73,7 +73,7 @@ function EmbeddingDimensionWarningModal({
   };
 
   const handleContactTeam = () => {
-    window.open('https://github.com/neo4j-labs/llm-graph-builder/issues/new', '_blank');
+    window.open('https://github.com/Cool-Cool-Dragon/knowledge-base/issues/new', '_blank');
   };
 
   return (
