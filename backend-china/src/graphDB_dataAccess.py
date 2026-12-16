@@ -668,8 +668,192 @@ class graphDBdataAccess:
     def get_websource_url(self,file_name):
         logging.info("Checking if same title with different URL exist in db ")
         query = """
-                MATCH(d:Document {fileName : $file_name}) WHERE d.fileSource = "web-url" 
+                MATCH(d:Document {fileName : $file_name}) WHERE d.fileSource = "web-url"
                 RETURN d.url AS url
                 """
         param = {"file_name" : file_name}
         return self.execute_query(query, param)
+
+    # ==================== Tag Management Methods ====================
+
+    def add_tag_to_document(self, file_name: str, tag: str):
+        """给文档添加标签"""
+        try:
+            tag = tag.strip()
+            if not tag or len(tag) > 50:
+                raise ValueError("标签不能为空且长度不能超过50字符")
+            query = """
+            MATCH (d:Document {fileName: $file_name})
+            WHERE NOT $tag IN COALESCE(d.tags, [])
+            SET d.tags = COALESCE(d.tags, []) + [$tag]
+            RETURN d.tags as tags
+            """
+            result = self.graph.query(query, params={"file_name": file_name, "tag": tag},
+                                     session_params={"database": self.graph._database})
+            return result[0]["tags"] if result else []
+        except Exception as e:
+            logging.error(f"Error adding tag to document: {e}")
+            raise
+
+    def remove_tag_from_document(self, file_name: str, tag: str):
+        """删除文档的指定标签"""
+        try:
+            query = """
+            MATCH (d:Document {fileName: $file_name})
+            SET d.tags = [t IN COALESCE(d.tags, []) WHERE t <> $tag]
+            RETURN d.tags as tags
+            """
+            result = self.graph.query(query, params={"file_name": file_name, "tag": tag},
+                                     session_params={"database": self.graph._database})
+            return result[0]["tags"] if result else []
+        except Exception as e:
+            logging.error(f"Error removing tag from document: {e}")
+            raise
+
+    def get_all_tags(self):
+        """获取所有已使用的标签（包括全局标签）"""
+        try:
+            query = """
+            MATCH (d:Document)
+            WHERE d.tags IS NOT NULL AND SIZE(d.tags) > 0
+            UNWIND d.tags AS tag
+            WITH DISTINCT tag
+            OPTIONAL MATCH (t:Tag {name: tag})
+            RETURN tag
+            UNION
+            MATCH (t:Tag)
+            RETURN t.name AS tag
+            ORDER BY tag
+            """
+            result = self.graph.query(query, session_params={"database": self.graph._database})
+            return [r["tag"] for r in result if r.get("tag")]
+        except Exception as e:
+            logging.error(f"Error getting all tags: {e}")
+            return []
+
+    def create_tag(self, tag: str):
+        """创建全局标签"""
+        try:
+            tag = tag.strip()
+            if not tag or len(tag) > 50:
+                raise ValueError("标签不能为空且长度不能超过50字符")
+            query = """
+            MERGE (t:Tag {name: $tag})
+            RETURN t.name as name
+            """
+            self.graph.query(query, params={"tag": tag}, session_params={"database": self.graph._database})
+            return tag
+        except Exception as e:
+            logging.error(f"Error creating tag: {e}")
+            raise
+
+    def delete_tag(self, tag: str):
+        """删除全局标签（从所有文档移除）"""
+        try:
+            query = """
+            MATCH (d:Document)
+            WHERE $tag IN COALESCE(d.tags, [])
+            SET d.tags = [t IN d.tags WHERE t <> $tag]
+            """
+            self.graph.query(query, params={"tag": tag}, session_params={"database": self.graph._database})
+            query2 = """
+            MATCH (t:Tag {name: $tag})
+            DELETE t
+            """
+            self.graph.query(query2, params={"tag": tag}, session_params={"database": self.graph._database})
+            return True
+        except Exception as e:
+            logging.error(f"Error deleting tag: {e}")
+            raise
+
+    def remove_tag_from_all_documents(self, tag: str):
+        """从所有文档移除标签（不删除标签节点）"""
+        try:
+            query = """
+            MATCH (d:Document)
+            WHERE $tag IN COALESCE(d.tags, [])
+            SET d.tags = [t IN d.tags WHERE t <> $tag]
+            """
+            self.graph.query(query, params={"tag": tag}, session_params={"database": self.graph._database})
+            return True
+        except Exception as e:
+            logging.error(f"Error removing tag from all documents: {e}")
+            raise
+
+    def get_document_tags(self, file_name: str):
+        """获取文档的标签列表"""
+        try:
+            query = """
+            MATCH (d:Document {fileName: $file_name})
+            RETURN d.tags as tags
+            """
+            result = self.graph.query(query, params={"file_name": file_name},
+                                     session_params={"database": self.graph._database})
+            return result[0]["tags"] if result and result[0]["tags"] else []
+        except Exception as e:
+            logging.error(f"Error getting document tags: {e}")
+            return []
+
+    def batch_add_tags(self, file_names: list, tags: list):
+        """批量给多个文件打标签"""
+        try:
+            valid_tags = [t.strip() for t in tags if t and len(t.strip()) <= 50]
+            if not valid_tags:
+                raise ValueError("没有有效的标签")
+            query = """
+            UNWIND $file_names AS fn
+            UNWIND $tags AS tag
+            MATCH (d:Document {fileName: fn})
+            WHERE NOT tag IN COALESCE(d.tags, [])
+            WITH d, collect(tag) AS newTags
+            SET d.tags = COALESCE(d.tags, []) + newTags
+            """
+            self.graph.query(query, params={"file_names": file_names, "tags": valid_tags},
+                           session_params={"database": self.graph._database})
+            return {"success": True, "count": len(file_names)}
+        except Exception as e:
+            logging.error(f"Error batch adding tags: {e}")
+            raise
+
+    def batch_remove_tags(self, file_names: list, tags: list):
+        """批量从多个文件删除标签"""
+        try:
+            query = """
+            UNWIND $file_names AS fn
+            MATCH (d:Document {fileName: fn})
+            SET d.tags = [t IN COALESCE(d.tags, []) WHERE NOT t IN $tags]
+            """
+            self.graph.query(query, params={"file_names": file_names, "tags": tags},
+                           session_params={"database": self.graph._database})
+            return {"success": True, "count": len(file_names)}
+        except Exception as e:
+            logging.error(f"Error batch removing tags: {e}")
+            raise
+
+    def rename_document(self, old_name: str, new_name: str):
+        """重命名文档（更新 Document 节点的 fileName 属性）"""
+        try:
+            # 检查新文件名是否已存在
+            check_query = """
+            MATCH (d:Document {fileName: $new_name})
+            RETURN d.fileName as exists
+            """
+            result = self.graph.query(check_query, params={"new_name": new_name},
+                                     session_params={"database": self.graph._database})
+            if result:
+                raise ValueError(f"文件名 '{new_name}' 已存在")
+
+            # 更新 fileName（不更新 updatedAt，避免改变排序）
+            update_query = """
+            MATCH (d:Document {fileName: $old_name})
+            SET d.fileName = $new_name
+            RETURN d.fileName as newFileName
+            """
+            result = self.graph.query(update_query, params={"old_name": old_name, "new_name": new_name},
+                                     session_params={"database": self.graph._database})
+            if not result:
+                raise ValueError(f"文件 '{old_name}' 不存在")
+            return result[0]["newFileName"]
+        except Exception as e:
+            logging.error(f"Error renaming document: {e}")
+            raise

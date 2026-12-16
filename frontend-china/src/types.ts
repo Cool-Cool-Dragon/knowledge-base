@@ -35,6 +35,7 @@ export interface CustomFileBase extends Partial<globalThis.File> {
   createdAt?: Date;
   token_usage: number;
   embedding_model?: string;
+  tags?: string[];
 }
 export interface CustomFile extends CustomFileBase {
   id: string;
@@ -70,6 +71,7 @@ export interface SourceNode extends Omit<CustomFileBase, 'relationshipsCount' | 
   createdAt: filedate;
   token_usage?: number;
   embedding_model?: string;
+  tags?: string[];
 }
 
 export type ExtractParams = Pick<CustomFile, 'wikiQuery' | 'model' | 'sourceUrl' | 'language' | 'accessToken'> & {

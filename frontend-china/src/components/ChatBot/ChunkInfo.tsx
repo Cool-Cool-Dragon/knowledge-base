@@ -278,15 +278,13 @@ const ChunkInfo: FC<ChunkProps> = ({ loading, chunks, mode }) => {
       ) : (
         <span className='h6 text-center'> 暂无文本块</span>
       )}
-      {openGraphView && (
-        <GraphViewModal
-          open={openGraphView}
-          setGraphViewOpen={setOpenGraphView}
-          viewPoint={viewPoint}
-          nodeValues={neoNodes}
-          relationshipValues={neoRels}
-        />
-      )}
+      <GraphViewModal
+        open={openGraphView}
+        setGraphViewOpen={setOpenGraphView}
+        viewPoint={viewPoint}
+        nodeValues={neoNodes}
+        relationshipValues={neoRels}
+      />
     </>
   );
 };

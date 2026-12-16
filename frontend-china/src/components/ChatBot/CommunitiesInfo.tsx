@@ -68,15 +68,13 @@ const CommunitiesInfo: FC<CommunitiesProps> = ({ loading, communities, mode }) =
           暂无社区
         </Typography>
       )}
-      {openGraphView && (
-        <GraphViewModal
-          open={openGraphView}
-          setGraphViewOpen={setOpenGraphView}
-          viewPoint={viewPoint}
-          nodeValues={neoNodes}
-          relationshipValues={neoRels}
-        />
-      )}
+      <GraphViewModal
+        open={openGraphView}
+        setGraphViewOpen={setOpenGraphView}
+        viewPoint={viewPoint}
+        nodeValues={neoNodes}
+        relationshipValues={neoRels}
+      />
     </>
   );
 };

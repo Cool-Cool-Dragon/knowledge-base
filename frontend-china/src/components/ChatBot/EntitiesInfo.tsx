@@ -138,15 +138,13 @@ const EntitiesInfo: FC<EntitiesProps> = ({ loading, mode, graphonly_entities, in
           暂无实体
         </Typography>
       )}
-      {openGraphView && (
-        <GraphViewModal
-          open={openGraphView}
-          setGraphViewOpen={setOpenGraphView}
-          viewPoint={viewPoint}
-          nodeValues={neoNodes}
-          relationshipValues={neoRels}
-        />
-      )}
+      <GraphViewModal
+        open={openGraphView}
+        setGraphViewOpen={setOpenGraphView}
+        viewPoint={viewPoint}
+        nodeValues={neoNodes}
+        relationshipValues={neoRels}
+      />
     </>
   );
 };

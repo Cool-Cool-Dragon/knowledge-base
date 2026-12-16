@@ -32,3 +32,4 @@ class sourceNode:
     retry_condition:str=None
     token_usage:int=None
     embedding_model:str=None
+    tags:list=None

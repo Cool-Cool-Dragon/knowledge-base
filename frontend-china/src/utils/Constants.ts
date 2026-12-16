@@ -301,6 +301,7 @@ export const docChunkEntities = `+[chunks]
 export const nvlOptions: NvlOptions = {
   allowDynamicMinZoom: true,
   disableWebGL: true,
+  disableTelemetry: true,
   maxZoom: 3,
   minZoom: 0.05,
   relationshipThreshold: 0.55,

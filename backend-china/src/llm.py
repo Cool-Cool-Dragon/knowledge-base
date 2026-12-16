@@ -230,7 +230,7 @@ async def get_graph_document_list(
         err_str = str(e)
 
         # DynamicGraph validation failure (e.g. missing source_node_type) → retry with unstructured mode
-        if "source_node_type" in err_str or "target_node_type" in err_str or "validation error" in err_str.lower():
+        if any(k in err_str for k in ["source_node_type", "target_node_type", "target_node_id", "source_node_id"]) or "validation error" in err_str.lower():
             logging.warning("Structured output validation failed, retrying with unstructured mode")
             return await _retry_unstructured(
                 llm, combined_chunk_document_list, allowedNodes, allowedRelationship,

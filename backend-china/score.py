@@ -11,7 +11,8 @@ from typing import List
 
 import uvicorn
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Request, UploadFile, Body
+from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi_health import health
@@ -1229,6 +1230,214 @@ async def change_embedding_model(
         return create_api_response("Failed", message="An unexpected error occurred.", error="Internal server error")
     finally:
         gc.collect()
+
+
+# ==================== Tag Management API ====================
+
+@app.get("/tags")
+async def get_tags():
+    """获取所有已使用的标签"""
+    try:
+        graph = create_graph_database_connection_from_env()
+        graphDb_data_Access = graphDBdataAccess(graph)
+        tags = await asyncio.to_thread(graphDb_data_Access.get_all_tags)
+        return create_api_response("Success", data={"tags": tags})
+    except Exception as e:
+        logging.exception("Error getting tags")
+        return create_api_response("Failed", message="获取标签失败", error=str(e))
+    finally:
+        gc.collect()
+
+
+def create_graph_database_connection_from_env():
+    """Create Neo4j graph connection from environment variables"""
+    uri = os.getenv("NEO4J_URI", "bolt://localhost:7687")
+    username = os.getenv("NEO4J_USERNAME", "neo4j")
+    password = os.getenv("NEO4J_PASSWORD", "password")
+    database = os.getenv("NEO4J_DATABASE", "neo4j")
+    return Neo4jGraph(url=uri, username=username, password=password, database=database)
+
+@app.post("/tags")
+async def create_tag(tag: str = Form(...)):
+    """创建全局标签"""
+    try:
+        graph = create_graph_database_connection_from_env()
+        graphDb_data_Access = graphDBdataAccess(graph)
+        result = await asyncio.to_thread(graphDb_data_Access.create_tag, tag)
+        return create_api_response("Success", data={"tag": result}, message="标签创建成功")
+    except ValueError as e:
+        return create_api_response("Failed", message=str(e))
+    except Exception as e:
+        logging.exception("Error creating tag")
+        return create_api_response("Failed", message="创建标签失败", error=str(e))
+    finally:
+        gc.collect()
+
+
+@app.delete("/tags/{tag}")
+async def delete_tag(tag: str):
+    """删除全局标签（从所有文档移除 + 删除标签节点）"""
+    try:
+        graph = create_graph_database_connection_from_env()
+        graphDb_data_Access = graphDBdataAccess(graph)
+        await asyncio.to_thread(graphDb_data_Access.delete_tag, tag)
+        return create_api_response("Success", message="标签删除成功")
+    except Exception as e:
+        logging.exception("Error deleting tag")
+        return create_api_response("Failed", message="删除标签失败", error=str(e))
+    finally:
+        gc.collect()
+
+
+@app.delete("/tags/{tag}/from_all")
+async def remove_tag_from_all(tag: str):
+    """从所有文档移除标签（保留标签节点）"""
+    try:
+        graph = create_graph_database_connection_from_env()
+        graphDb_data_Access = graphDBdataAccess(graph)
+        await asyncio.to_thread(graphDb_data_Access.remove_tag_from_all_documents, tag)
+        return create_api_response("Success", message="已从所有文档移除标签")
+    except Exception as e:
+        logging.exception("Error removing tag from all")
+        return create_api_response("Failed", message="移除标签失败", error=str(e))
+    finally:
+        gc.collect()
+
+
+@app.get("/document/{file_name}/tags")
+async def get_document_tags(file_name: str):
+    """获取文档的标签列表"""
+    try:
+        graph = create_graph_database_connection_from_env()
+        graphDb_data_Access = graphDBdataAccess(graph)
+        tags = await asyncio.to_thread(graphDb_data_Access.get_document_tags, file_name)
+        return create_api_response("Success", data={"tags": tags})
+    except Exception as e:
+        logging.exception("Error getting document tags")
+        return create_api_response("Failed", message="获取文档标签失败", error=str(e))
+    finally:
+        gc.collect()
+
+
+@app.post("/document/{file_name}/tags")
+async def add_tag(file_name: str, tag: str = Form(...)):
+    """给文档添加标签"""
+    try:
+        graph = create_graph_database_connection_from_env()
+        graphDb_data_Access = graphDBdataAccess(graph)
+        tags = await asyncio.to_thread(graphDb_data_Access.add_tag_to_document, file_name, tag)
+        return create_api_response("Success", data={"tags": tags}, message="标签添加成功")
+    except ValueError as e:
+        return create_api_response("Failed", message=str(e))
+    except Exception as e:
+        logging.exception("Error adding tag")
+        return create_api_response("Failed", message="添加标签失败", error=str(e))
+    finally:
+        gc.collect()
+
+
+@app.delete("/document/{file_name}/tags/{tag}")
+async def remove_tag(file_name: str, tag: str):
+    """删除文档的指定标签"""
+    try:
+        graph = create_graph_database_connection_from_env()
+        graphDb_data_Access = graphDBdataAccess(graph)
+        tags = await asyncio.to_thread(graphDb_data_Access.remove_tag_from_document, file_name, tag)
+        return create_api_response("Success", data={"tags": tags}, message="标签删除成功")
+    except Exception as e:
+        logging.exception("Error removing tag")
+        return create_api_response("Failed", message="删除标签失败", error=str(e))
+    finally:
+        gc.collect()
+
+
+@app.post("/tags/batch")
+async def batch_add_tags(
+    file_names: str = Form(...),
+    tags: str = Form(...)
+):
+    """批量给多个文件打标签"""
+    try:
+        import json
+        file_names_list = json.loads(file_names) if isinstance(file_names, str) else file_names
+        tags_list = json.loads(tags) if isinstance(tags, str) else tags
+
+        if not file_names_list or not isinstance(file_names_list, list):
+            return create_api_response("Failed", message="file_names 必须是非空数组")
+        if not tags_list or not isinstance(tags_list, list):
+            return create_api_response("Failed", message="tags 必须是非空数组")
+
+        graph = create_graph_database_connection_from_env()
+        graphDb_data_Access = graphDBdataAccess(graph)
+        result = await asyncio.to_thread(graphDb_data_Access.batch_add_tags, file_names_list, tags_list)
+        return create_api_response("Success", data=result, message="批量添加标签成功")
+    except ValueError as e:
+        return create_api_response("Failed", message=str(e))
+    except Exception as e:
+        logging.exception("Error batch adding tags")
+        return create_api_response("Failed", message="批量添加标签失败", error=str(e))
+    finally:
+        gc.collect()
+
+
+@app.post("/tags/batch_remove")
+async def batch_remove_tags(
+    file_names: str = Form(...),
+    tags: str = Form(...)
+):
+    """批量从多个文件删除标签"""
+    try:
+        import json
+        file_names_list = json.loads(file_names) if isinstance(file_names, str) else file_names
+        tags_list = json.loads(tags) if isinstance(tags, str) else tags
+
+        if not file_names_list or not isinstance(file_names_list, list):
+            return create_api_response("Failed", message="file_names 必须是非空数组")
+        if not tags_list or not isinstance(tags_list, list):
+            return create_api_response("Failed", message="tags 必须是非空数组")
+
+        graph = create_graph_database_connection_from_env()
+        graphDb_data_Access = graphDBdataAccess(graph)
+        result = await asyncio.to_thread(graphDb_data_Access.batch_remove_tags, file_names_list, tags_list)
+        return create_api_response("Success", data=result, message="批量删除标签成功")
+    except Exception as e:
+        logging.exception("Error batch removing tags")
+        return create_api_response("Failed", message="批量删除标签失败", error=str(e))
+    finally:
+        gc.collect()
+
+
+@app.post("/document/rename")
+async def rename_document(
+    old_name: str = Form(...),
+    new_name: str = Form(...)
+):
+    """重命名文档"""
+    try:
+        old_name = old_name.strip()
+        new_name = new_name.strip()
+
+        if not old_name or not new_name:
+            return create_api_response("Failed", message="文件名不能为空")
+
+        if old_name == new_name:
+            return create_api_response("Failed", message="新文件名不能与原文件名相同")
+
+        # 验证文件名安全性
+        sanitize_filename(new_name)
+
+        graph = create_graph_database_connection_from_env()
+        graphDb_data_Access = graphDBdataAccess(graph)
+        result = await asyncio.to_thread(graphDb_data_Access.rename_document, old_name, new_name)
+        return create_api_response("Success", data={"newFileName": result}, message="重命名成功")
+    except ValueError as e:
+        return create_api_response("Failed", message=str(e))
+    except Exception as e:
+        logging.exception("Error renaming document")
+        return create_api_response("Failed", message="重命名失败", error=str(e))
+    finally:
+        gc.collect()
+
 
 if __name__ == "__main__":
     uvicorn.run(app,timeout_keep_alive=150)

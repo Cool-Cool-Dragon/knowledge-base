@@ -148,7 +148,6 @@ export default function AdditionalInstructionsText({
       const connectionStr = localStorage.getItem('neo4j.connection');
 
       let dbDimension = config?.db_vector_dimension || 0;
-      console.log('DB dimension from embedding config:', dbDimension);
 
       if (!dbDimension && connectionStr) {
         try {

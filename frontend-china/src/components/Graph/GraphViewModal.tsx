@@ -50,7 +50,7 @@ const GraphViewModal: React.FunctionComponent<GraphViewModalProps> = ({
   const [relationship, setRelationship] = useState<ExtendedRelationship[]>([]);
   const [allNodes, setAllNodes] = useState<ExtendedNode[]>([]);
   const [allRelationships, setAllRelationships] = useState<Relationship[]>([]);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(viewPoint === graphLabels.chatInfoView);
   const [status, setStatus] = useState<'unknown' | 'success' | 'danger'>('unknown');
   const [statusMessage, setStatusMessage] = useState<string>('');
   const { userCredentials } = useCredentials();
@@ -217,32 +217,40 @@ const GraphViewModal: React.FunctionComponent<GraphViewModalProps> = ({
   };
 
   useEffect(() => {
-    if (open) {
-      setLoading(true);
-      setStatus('unknown');
-      setStatusMessage('');
-      setGraphType([]);
-      setNode([]);
-      setRelationship([]);
-      setAllNodes([]);
-      setAllRelationships([]);
-      setScheme({});
-      if (viewPoint === graphLabels.showGraphView && selectedRows && selectedRows.length > 8) {
-        setShowLargeDatasetWarning(true);
+    if (!open) return;
+
+    if (viewPoint === graphLabels.chatInfoView) {
+      const nodes = nodeValues ?? [];
+      const rels = relationshipValues ?? [];
+      if (nodes.length > 0) {
+        try {
+          const { finalNodes, finalRels, schemeVal } = processGraphData(nodes, rels);
+          setAllNodes(finalNodes);
+          setAllRelationships(finalRels);
+          setScheme(schemeVal);
+          setNode(finalNodes);
+          setRelationship(finalRels);
+          setNewScheme(schemeVal);
+        } catch (e: any) {
+          console.error('Error processing graph data:', e);
+        }
       }
-      if (viewPoint !== graphLabels.chatInfoView) {
-        graphApi();
-      } else {
-        const { finalNodes, finalRels, schemeVal } = processGraphData(nodeValues ?? [], relationshipValues ?? []);
-        setAllNodes(finalNodes);
-        setAllRelationships(finalRels);
-        setScheme(schemeVal);
-        setNode(finalNodes);
-        setRelationship(finalRels);
-        setNewScheme(schemeVal);
-        setLoading(false);
-      }
+      setLoading(false);
+      return;
     }
+    setLoading(true);
+    setStatus('unknown');
+    setStatusMessage('');
+    setGraphType([]);
+    setNode([]);
+    setRelationship([]);
+    setAllNodes([]);
+    setAllRelationships([]);
+    setScheme({});
+    if (viewPoint === graphLabels.showGraphView && selectedRows && selectedRows.length > 8) {
+      setShowLargeDatasetWarning(true);
+    }
+    graphApi();
   }, [open]);
 
   useEffect(() => {
@@ -259,16 +267,11 @@ const GraphViewModal: React.FunctionComponent<GraphViewModalProps> = ({
       const propertiesMatch = properties?.id?.toLowerCase().includes(query);
       const match = id.toLowerCase().includes(query) || propertiesMatch || caption?.toLowerCase().includes(query);
 
-      if (match) {
-        console.log({ id, caption });
-      }
       return {
         ...nodeVal,
         selected: match,
       };
     });
-    const matchedNodes = updatedNodes.filter((n) => n.selected);
-    console.log(`Total matches: ${matchedNodes.length} out of ${node.length} nodes`);
     const updatedRelationships = relationship.map((rel) => {
       return {
         ...rel,

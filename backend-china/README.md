@@ -17,6 +17,7 @@
 - Python 3.12+
 - Neo4j 5.x 数据库
 - LLM API 密钥（通义千问/DeepSeek/Spark 等）
+- Tesseract OCR（可选，用于识别图片型 PDF）：`brew install tesseract tesseract-lang`
 
 ## 快速开始
 

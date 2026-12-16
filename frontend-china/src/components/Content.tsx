@@ -759,7 +759,6 @@ const Content: React.FC<ContentProps> = ({
         const error = JSON.parse(err.message);
         const { message } = error;
         showErrorToast(message);
-        console.log(err);
       }
     }
     setShowDeletePopUp(false);

@@ -1,23 +1,122 @@
 import logging
 import re
+import subprocess
+import tempfile
 from pathlib import Path
 import chardet
-from langchain_community.document_loaders import PyMuPDFLoader, UnstructuredFileLoader, BSHTMLLoader
+from langchain_community.document_loaders import UnstructuredFileLoader, BSHTMLLoader
 from langchain_core.documents import Document
 from langchain_core.document_loaders import BaseLoader
+import pymupdf
+
+
+def _ocr_image_to_markdown(img_path: str) -> str:
+    """Run tesseract OCR on an image file and return cleaned-up text."""
+    try:
+        result = subprocess.run(
+            ["tesseract", img_path, "stdout", "-l", "chi_sim+eng", "--psm", "3"],
+            capture_output=True, text=True, timeout=60,
+        )
+        text = result.stdout.strip()
+        if not text:
+            return ""
+        # Clean up OCR artifacts
+        text = re.sub(r'\n{3,}', '\n\n', text)
+        text = re.sub(r'[ \t]+', ' ', text)
+        return text
+    except FileNotFoundError:
+        logging.warning("tesseract not found, skipping OCR. Install with: brew install tesseract tesseract-lang")
+        return ""
+    except subprocess.TimeoutExpired:
+        logging.warning("OCR timeout for %s", img_path)
+        return ""
+    except Exception as e:
+        logging.warning("OCR failed for %s: %s", img_path, e)
+        return ""
+
+
+def _ocr_pdf_to_markdown(pdf_path: str) -> str:
+    """Convert an image-based PDF to markdown via pymupdf render + tesseract OCR."""
+    doc = pymupdf.open(pdf_path)
+    all_text = []
+    for page_num in range(len(doc)):
+        page = doc[page_num]
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
+            pix = page.get_pixmap(dpi=200)
+            pix.save(tmp.name)
+            tmp_path = tmp.name
+        try:
+            text = _ocr_image_to_markdown(tmp_path)
+            if text:
+                all_text.append(text)
+                logging.info("OCR page %d/%d: extracted %d chars", page_num + 1, len(doc), len(text))
+            else:
+                logging.warning("OCR page %d/%d: no text extracted", page_num + 1, len(doc))
+        finally:
+            Path(tmp_path).unlink(missing_ok=True)
+    doc.close()
+    return "\n\n".join(all_text)
+
+
+def _is_pdf_text_based(pdf_path: str) -> bool:
+    """Check if a PDF has extractable text (not image-based)."""
+    try:
+        doc = pymupdf.open(pdf_path)
+        sample_pages = min(5, len(doc))
+        text_chars = 0
+        for i in range(sample_pages):
+            text_chars += len(doc[i].get_text("text").strip())
+        doc.close()
+        # If average > 50 chars per sampled page, consider it text-based
+        return text_chars / sample_pages > 50
+    except Exception:
+        return False
+
 
 class ListLoader(BaseLoader):
-    """
-    A wrapper to make a list of Documents compatible with BaseLoader.
-    """
     def __init__(self, documents):
         self.documents = documents
 
     def load(self):
-        """
-        Returns the list of documents.
-        """
         return self.documents
+
+
+class PyMuPDFLoader(BaseLoader):
+    """PDF loader: text-based PDFs use pymupdf extraction; image-based PDFs use tesseract OCR."""
+
+    def __init__(self, file_path):
+        self.file_path = str(file_path)
+
+    def load(self):
+        if _is_pdf_text_based(self.file_path):
+            return self._load_text_based()
+        else:
+            logging.info("PDF %s appears image-based, using OCR pipeline", self.file_path)
+            return self._load_ocr_based()
+
+    def _load_text_based(self):
+        doc = pymupdf.open(self.file_path)
+        documents = []
+        for page_num in range(len(doc)):
+            text = doc[page_num].get_text("text").strip()
+            if text:
+                documents.append(Document(
+                    page_content=text,
+                    metadata={"source": self.file_path, "page": page_num}
+                ))
+        doc.close()
+        logging.info("PDF %s: text-based, extracted %d pages", self.file_path, len(documents))
+        return documents
+
+    def _load_ocr_based(self):
+        md_text = _ocr_pdf_to_markdown(self.file_path)
+        if not md_text:
+            logging.warning("PDF %s: OCR produced no content", self.file_path)
+            return []
+        return [Document(
+            page_content=md_text,
+            metadata={"source": self.file_path, "title": Path(self.file_path).stem, "language": "N/A"}
+        )]
 
 def detect_encoding(file_path):
     """

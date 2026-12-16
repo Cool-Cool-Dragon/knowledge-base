@@ -34,15 +34,6 @@ function EmbeddingDimensionWarningModal({
       return;
     }
 
-    console.log('User acknowledged dimension mismatch warning');
-    console.log('Details:', {
-      previousDimension: dbDimension,
-      newDimension: selectedDimension,
-      provider: pendingEmbeddingModel.provider,
-      model: pendingEmbeddingModel.model,
-      timestamp: new Date().toISOString(),
-    });
-
     setIsProcessing(true);
     try {
       await onProceed(pendingEmbeddingModel.provider, pendingEmbeddingModel.model);

@@ -9,9 +9,11 @@ import {
   Typography,
   useCopyToClipboard,
   Checkbox,
+  Button,
 } from '@neo4j-ndl/react';
 import {
   forwardRef,
+  useCallback,
   useContext,
   useEffect,
   useImperativeHandle,
@@ -52,6 +54,7 @@ import {
   ClipboardDocumentIconSolid,
   DocumentTextIconSolid,
   ExploreIcon,
+  PencilIconOutline,
 } from '@neo4j-ndl/react/icons';
 import CustomProgressBar from './UI/CustomProgressBar';
 import subscribe from '../services/PollingAPI';
@@ -68,6 +71,9 @@ import BreakDownPopOver from './BreakDownPopOver';
 import { InformationCircleIconOutline } from '@neo4j-ndl/react/icons';
 import { useAuth0 } from '@auth0/auth0-react';
 import React from 'react';
+import TagManager from './Tags/TagManager';
+import FileTagEditor from './Tags/FileTagEditor';
+import { getTagsAPI, renameDocumentAPI } from '../services/TagAPI';
 
 let onlyfortheFirstRender = true;
 
@@ -93,7 +99,15 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
   const [filetypeFilter, setFiletypeFilter] = useState<string>('');
   const [fileSourceFilter, setFileSourceFilter] = useState<string>('');
   const [llmtypeFilter, setLLmtypeFilter] = useState<string>('');
+  const [tagFilter, setTagFilter] = useState<string>('');
+  const [allTags, setAllTags] = useState<string[]>([]);
+  const [tagManagerOpen, setTagManagerOpen] = useState<boolean>(false);
+  const [editingTagFile, setEditingTagFile] = useState<string | null>(null);
+  const [editingTagRect, setEditingTagRect] = useState<DOMRect | null>(null);
+  const [editingFileName, setEditingFileName] = useState<string | null>(null);
+  const [editingFileNameValue, setEditingFileNameValue] = useState<string>('');
   const skipPageResetRef = useRef<boolean>(false);
+  const refreshFileDataRef = useRef<() => Promise<void>>(async () => {});
   const [_, copy] = useCopyToClipboard();
   const { colorMode } = useContext(ThemeWrapperContext);
   const [copyRow, setCopyRow] = useState<boolean>(false);
@@ -161,22 +175,116 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
       columnHelper.accessor((row) => row.name, {
         id: 'name',
         cell: (info) => {
+          const fileName = info.getValue() as string;
           return (
-            <div className='textellipsis'>
+            <div className='flex items-center gap-1 min-w-0'>
               <span
+                className='flex-1 min-w-0 truncate'
                 title={
                   (info.row.original?.fileSource === 's3 bucket' && info.row.original?.sourceUrl) ||
                   (info.row.original?.fileSource === 'youtube' && info.row.original?.sourceUrl) ||
-                  info.getValue()
+                  fileName
                 }
               >
-                {info.getValue()}
+                {fileName}
               </span>
+              <IconButtonWithToolTip
+                placement='right'
+                text='重命名'
+                size='small'
+                label='重命名文件'
+                clean
+                onClick={() => {
+                  setEditingFileName(fileName);
+                  setEditingFileNameValue(fileName);
+                }}
+              >
+                <PencilIconOutline className='n-size-token-4' />
+              </IconButtonWithToolTip>
             </div>
           );
         },
         header: () => <span>名称</span>,
         footer: (info) => info.column.id,
+      }),
+      columnHelper.accessor((row) => row.tags, {
+        id: 'tags',
+        cell: (info) => {
+          const tags = info.getValue() || [];
+          const fileName = info.row.original.name;
+          const isEditing = editingTagFile === fileName;
+
+          const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+            e.stopPropagation();
+            if (fileName) {
+              if (isEditing) {
+                setEditingTagFile(null);
+                setEditingTagRect(null);
+              } else {
+                const rect = e.currentTarget.getBoundingClientRect();
+                setEditingTagRect(rect);
+                setEditingTagFile(fileName);
+              }
+            }
+          };
+
+          return (
+            <div
+              className={`flex flex-wrap gap-1 cursor-pointer min-h-[28px] items-center rounded px-1 py-0.5 transition-colors ${isEditing ? 'bg-palette-primary-bg-subdued' : 'hover:bg-palette-neutral-bg-hover'}`}
+              onClick={handleClick}
+              title='点击编辑标签'
+            >
+              {tags.length === 0 ? (
+                <span className='text-palette-neutral-fg-weak text-xs'>+ 添加标签</span>
+              ) : (
+                <>
+                  {tags.slice(0, 2).map((tag) => (
+                    <span
+                      key={tag}
+                      className='inline-flex items-center px-2 py-1 rounded text-xs font-normal bg-palette-primary-bg-subdued text-palette-primary-fg-default'
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                  {tags.length > 2 && (
+                    <span className='text-xs font-normal text-palette-neutral-fg-weak'>+{tags.length - 2}</span>
+                  )}
+                </>
+              )}
+            </div>
+          );
+        },
+        header: () => <span>标签</span>,
+        footer: (info) => info.column.id,
+        filterFn: 'tagFilter' as any,
+        meta: {
+          columnActions: {
+            actions: [
+              {
+                title: (
+                  <span className={`${tagFilter === 'All' ? 'n-bg-palette-primary-bg-selected' : ''} p-2`}>
+                    全部标签
+                  </span>
+                ),
+                onClick: () => {
+                  setTagFilter('All');
+                  table.getColumn('tags')?.setFilterValue(true);
+                },
+              },
+              ...allTags.map((t) => ({
+                title: (
+                  <span className={`${t === tagFilter ? 'n-bg-palette-primary-bg-selected' : ''} p-2`}>{t}</span>
+                ),
+                onClick: () => {
+                  setTagFilter(t);
+                  table.getColumn('tags')?.setFilterValue(true);
+                  skipPageResetRef.current = true;
+                },
+              })),
+            ],
+            hasDefaultSortingActions: false,
+          },
+        },
       }),
       columnHelper.accessor((row) => row.status, {
         id: 'status',
@@ -655,9 +763,13 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
       filetypeFilter,
       llmtypeFilter,
       fileSourceFilter,
+      tagFilter,
+      allTags,
       isReadOnlyUser,
       colorMode,
       copyRow,
+      editingTagFile,
+      editingFileName,
     ]
   );
 
@@ -698,6 +810,13 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
           return true;
         }
         return row.original.model === llmtypeFilter;
+      },
+      tagFilter: (row) => {
+        if (tagFilter === 'All' || !tagFilter) {
+          return true;
+        }
+        const tags = row.original.tags || [];
+        return tags.includes(tagFilter);
       },
     },
     enableGlobalFilter: false,
@@ -809,6 +928,7 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
                   createdAt: item.createdAt != undefined ? getParsedDate(item?.createdAt) : undefined,
                   token_usage: item.token_usage ?? 0,
                   embedding_model: item.embedding_model ?? '',
+                  tags: item.tags ?? [],
                 });
               }
             });
@@ -827,7 +947,6 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
         }
         setIsLoading(false);
       } catch (error: any) {
-        console.log(error);
         if (error instanceof Error) {
           showErrorToast(error.message);
         }
@@ -843,6 +962,22 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
       setFilesData([]);
     }
   }, [connectionStatus, userCredentials]);
+
+  useEffect(() => {
+    const loadTags = async () => {
+      try {
+        const response = await getTagsAPI();
+        if (response.status === 'Success' && response.data?.tags) {
+          setAllTags(response.data.tags);
+        }
+      } catch (error) {
+        // Silently fail - tags are optional
+      }
+    };
+    if (connectionStatus) {
+      loadTags();
+    }
+  }, [connectionStatus]);
 
   useEffect(() => {
     if (connectionStatus && filesData.length && onlyfortheFirstRender && !isReadOnlyUser) {
@@ -864,7 +999,7 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
     }
   }, [connectionStatus, filesData.length, isReadOnlyUser]);
 
-  const refreshFileData = async () => {
+  const refreshFileData = useCallback(async () => {
     if (!userCredentials) {
       return;
     }
@@ -887,6 +1022,7 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
                 relationshipsCount: item?.relationshipCount ?? existingFile.relationshipsCount,
                 processingTotalTime: item?.processingTime ?? existingFile.processingTotalTime,
                 token_usage: item.token_usage ?? existingFile.token_usage ?? 0,
+                tags: item.tags ?? existingFile.tags ?? [],
               };
             }
             return existingFile;
@@ -907,7 +1043,11 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
     } catch (error) {
       console.error('Refresh failed:', error);
     }
-  };
+  }, [userCredentials, filesData, queue, setFilesData, setRowSelection]);
+
+  useEffect(() => {
+    refreshFileDataRef.current = refreshFileData;
+  }, [refreshFileData]);
 
   const cancelQueue = async () => {
     if (queue.isEmpty()) {
@@ -1191,6 +1331,14 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
                             )}
                           </Flex>
                         )}
+                        <Flex flexDirection='row' gap='2' alignItems='center' className='ml-auto'>
+                          <Button
+                            size='small'
+                            onClick={() => setTagManagerOpen(true)}
+                          >
+                            标签管理
+                          </Button>
+                        </Flex>
                       </Flex>
                     </DataGridComponents.TableResults>
                   );
@@ -1217,6 +1365,90 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
             }}
             isKeyboardNavigable={false}
           />
+          <TagManager
+            open={tagManagerOpen}
+            onClose={() => setTagManagerOpen(false)}
+            onTagsChange={() => {
+              getTagsAPI().then((res) => {
+                if (res.status === 'Success' && res.data?.tags) {
+                  setAllTags(res.data.tags);
+                }
+              });
+            }}
+          />
+          {editingTagFile && editingTagRect && (
+            <FileTagEditor
+              fileName={editingTagFile}
+              currentTags={filesData.find((f) => f.name === editingTagFile)?.tags ?? []}
+              allTags={allTags}
+              onSave={refreshFileData}
+              onClose={() => {
+                setEditingTagFile(null);
+                setEditingTagRect(null);
+              }}
+              anchorRect={editingTagRect}
+            />
+          )}
+          {editingFileName && (
+            <div className='fixed inset-0 z-50 flex items-center justify-center bg-black/50'>
+              <div className='bg-palette-neutral-bg-default rounded-lg shadow-xl p-4 w-[400px]'>
+                <h3 className='text-lg font-medium mb-4'>重命名文件</h3>
+                <input
+                  type='text'
+                  value={editingFileNameValue}
+                  onChange={(e) => setEditingFileNameValue(e.target.value)}
+                  onKeyDown={async (e) => {
+                    if (e.key === 'Enter') {
+                      const newName = editingFileNameValue.trim();
+                      if (newName && newName !== editingFileName) {
+                        try {
+                          const res = await renameDocumentAPI(editingFileName, newName);
+                          if (res.status === 'Success') {
+                            showNormalToast('重命名成功');
+                            await refreshFileData();
+                          } else {
+                            showErrorToast(res.message || res.error || '重命名失败');
+                          }
+                        } catch (error) {
+                          showErrorToast('重命名失败');
+                        }
+                      }
+                      setEditingFileName(null);
+                    } else if (e.key === 'Escape') {
+                      setEditingFileName(null);
+                    }
+                  }}
+                  autoFocus
+                  className='w-full px-3 py-2 border border-palette-neutral-border-strong rounded bg-palette-neutral-bg-default focus:outline-none focus:border-palette-primary-border'
+                  placeholder='输入新文件名'
+                />
+                <div className='flex justify-end gap-2 mt-4'>
+                  <Button onClick={() => setEditingFileName(null)}>取消</Button>
+                  <Button
+                    onClick={async () => {
+                      const newName = editingFileNameValue.trim();
+                      if (newName && newName !== editingFileName) {
+                        try {
+                          const res = await renameDocumentAPI(editingFileName, newName);
+                          if (res.status === 'Success') {
+                            showNormalToast('重命名成功');
+                            await refreshFileData();
+                          } else {
+                            showErrorToast(res.message || res.error || '重命名失败');
+                          }
+                        } catch (error) {
+                          showErrorToast('重命名失败');
+                        }
+                      }
+                      setEditingFileName(null);
+                    }}
+                  >
+                    确定
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
         </>
       ) : null}
     </>

@@ -8,10 +8,8 @@ export default class ErrorBoundary extends React.Component<any, any> {
     return { hasError: true };
   }
 
-  componentDidCatch(error: Error, errorInfo: any) {
+  componentDidCatch(error: Error, _errorInfo: any) {
     this.setState({ ...this.state, errorMessage: error.message, errorName: error.name });
-    console.log({ error });
-    console.log({ errorInfo });
   }
 
   render() {

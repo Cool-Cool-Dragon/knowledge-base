@@ -111,6 +111,9 @@ export const getSize = (node: any) => {
   if (node.labels[0] == 'Chunk') {
     return 30;
   }
+  if (node.labels[0] == 'Entity') {
+    return 20;
+  }
   return undefined;
 };
 
@@ -153,9 +156,12 @@ export function extractPdfFileName(url: string): string {
 export const processGraphData = (neoNodes: ExtendedNode[], neoRels: ExtendedRelationship[]) => {
   const schemeVal: Scheme = {};
   let iterator = 0;
-  const filteredNeoNodes = neoNodes.filter((node: any) => {
+  const filteredNeoNodes = neoNodes.map((node: any) => {
     const labels = node.labels || [];
-    return !labels.includes('*') && !labels.includes('__Entity__');
+    if (labels.includes('*') || labels.includes('__Entity__')) {
+      return { ...node, labels: ['Entity'] };
+    }
+    return node;
   });
 
   const labels: string[] = filteredNeoNodes.flatMap((f: any) => f.labels);

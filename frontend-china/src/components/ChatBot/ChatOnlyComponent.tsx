@@ -24,7 +24,7 @@ const loadChatHistory = async (setMessages: Dispatch<SetStateAction<Messages[]>>
       setMessages(convertChatHistoryToMessages(history));
     }
   } catch (error) {
-    console.log('Error loading chat history:', error);
+    // Error loading chat history
   }
 };
 

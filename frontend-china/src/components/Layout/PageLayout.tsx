@@ -363,7 +363,6 @@ const PageLayout: React.FC = () => {
         } else {
           setErrorMessage(backendApiResponse?.data?.error);
           handleDisconnectButtonState(true);
-          console.log('else 条件中存在错误');
         }
       } catch (error) {
         if (error instanceof Error) {
