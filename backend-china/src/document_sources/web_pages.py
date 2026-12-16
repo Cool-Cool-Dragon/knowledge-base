@@ -1,7 +1,6 @@
 from langchain_core.documents import Document
 from langchain_community.document_loaders import RecursiveUrlLoader
 from urllib.parse import urlparse
-from collections import defaultdict
 import requests
 from bs4 import BeautifulSoup
 from src.shared.common_fn import fetch_public_url, assert_public_http_url
@@ -47,9 +46,9 @@ def get_documents_from_web_page(source_url: str):
         raise LLMGraphBuilderException(str(exc)) from exc
 
 
-def get_grouped_documents_from_crawl(source_url: str, max_depth: int = 2, max_pages: int = 50) -> dict:
+def get_pages_from_crawl(source_url: str, max_depth: int = 2, max_pages: int = 50) -> list:
     """
-    Crawl a website and group pages by first-level URL path directory.
+    Crawl a website and return one Document per page.
 
     Args:
         source_url: The base URL to start crawling from.
@@ -57,8 +56,7 @@ def get_grouped_documents_from_crawl(source_url: str, max_depth: int = 2, max_pa
         max_pages: Maximum number of pages to crawl.
 
     Returns:
-        dict: {group_name: Document} where each Document contains merged text
-              from all pages in that directory group.
+        list of (file_name, Document) tuples, one per page.
     """
     try:
         if not source_url.startswith(('http://', 'https://')):
@@ -66,6 +64,19 @@ def get_grouped_documents_from_crawl(source_url: str, max_depth: int = 2, max_pa
 
         max_depth = min(max_depth, 3)
         max_pages = min(max_pages, 200)
+
+        def _extract_main_content(html: str) -> str:
+            soup = BeautifulSoup(html, 'html.parser')
+            for tag in soup(['nav', 'header', 'footer', 'aside', 'script', 'style', 'noscript']):
+                tag.decompose()
+            for selector in ['[role="navigation"]', '.sidebar', '.side-bar', '.menu',
+                             '.navbar', '.nav', '.breadcrumb', '.breadcrumb-container',
+                             '.footer', '.site-footer', '.page-footer']:
+                for el in soup.select(selector):
+                    el.decompose()
+            main = soup.find('main') or soup.find('article') or soup.find('div', class_=lambda c: c and ('content' in c or 'main' in c or 'doc' in c))
+            target = main if main else soup.body if soup.body else soup
+            return target.get_text(separator='\n', strip=True)
 
         loader = RecursiveUrlLoader(
             url=source_url,
@@ -76,45 +87,47 @@ def get_grouped_documents_from_crawl(source_url: str, max_depth: int = 2, max_pa
             check_response_status=True,
             continue_on_failure=True,
             headers=_BROWSER_HEADERS,
-            extractor=lambda html: BeautifulSoup(html, 'html.parser').get_text(),
+            extractor=_extract_main_content,
         )
 
         parsed_base = urlparse(source_url)
         domain = parsed_base.netloc.replace('.', '-')
 
-        groups = defaultdict(list)
+        results = []
         page_count = 0
+        seen_urls = set()
 
         for doc in loader.lazy_load():
             if page_count >= max_pages:
                 break
             page_url = doc.metadata.get('source', '')
-            if not page_url:
+            if not page_url or page_url in seen_urls:
                 continue
             try:
                 assert_public_http_url(page_url)
             except Exception:
                 continue
 
+            content = doc.page_content.strip()
+            if not content:
+                continue
+
+            seen_urls.add(page_url)
             path = urlparse(page_url).path.strip('/')
             if not path:
-                group_name = f"{domain}-根目录"
+                file_name = f"{domain}-首页"
             else:
-                first_segment = path.split('/')[0]
-                group_name = f"{domain}-{first_segment}"
+                path_slug = path.replace('/', '-').strip('-')
+                if len(path_slug) > 60:
+                    path_slug = path_slug[:57] + '...'
+                file_name = f"{domain}-{path_slug}"
 
-            content = doc.page_content.strip()
-            if content:
-                groups[group_name].append(content)
-                page_count += 1
+            results.append((file_name, Document(
+                page_content=content,
+                metadata={"source": page_url, "title": file_name, "language": "N/A"}
+            )))
+            page_count += 1
 
-        result = {}
-        for group_name, contents in groups.items():
-            merged_text = "\n\n---\n\n".join(contents)
-            result[group_name] = Document(
-                page_content=merged_text,
-                metadata={"source": source_url, "title": group_name, "language": "N/A"}
-            )
-        return result
+        return results
     except Exception as exc:
         raise LLMGraphBuilderException(str(exc)) from exc

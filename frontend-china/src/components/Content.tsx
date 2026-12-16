@@ -149,12 +149,14 @@ const Content: React.FC<ContentProps> = ({
   const childRef = useRef<FileTableHandle>(null);
 
   const incrementPage = async () => {
-    setCurrentPage((prev) => prev + 1);
-    await getChunks(documentName, currentPage + 1);
+    const nextPage = currentPage + 1;
+    setCurrentPage(nextPage);
+    await getChunks(documentName, nextPage);
   };
   const decrementPage = async () => {
-    setCurrentPage((prev) => prev - 1);
-    await getChunks(documentName, currentPage - 1);
+    const prevPage = currentPage - 1;
+    setCurrentPage(prevPage);
+    await getChunks(documentName, prevPage);
   };
 
   useEffect(() => {
@@ -275,9 +277,7 @@ const Content: React.FC<ContentProps> = ({
     toggleChunksLoading();
     const response = await getChunkText(name, pageNo, chunksTextAbortController.current.signal);
     setTextChunks(response.data.data.pageitems);
-    if (!totalPageCount) {
-      setTotalPageCount(response.data.data.total_pages);
-    }
+    setTotalPageCount(response.data.data.total_pages);
     toggleChunksLoading();
   };
 

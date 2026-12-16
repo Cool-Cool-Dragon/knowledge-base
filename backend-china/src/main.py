@@ -68,21 +68,21 @@ def create_source_node_graph_web_url(graph, params):
     max_pages = getattr(params, 'max_pages', None) or 50
 
     if crawl_depth > 0:
-        from src.document_sources.web_pages import get_grouped_documents_from_crawl
-        grouped_pages = get_grouped_documents_from_crawl(params.source_url, crawl_depth, max_pages)
-        if not grouped_pages:
+        from src.document_sources.web_pages import get_pages_from_crawl
+        crawled_pages = get_pages_from_crawl(params.source_url, crawl_depth, max_pages)
+        if not crawled_pages:
             message = f"Unable to crawl any pages from url : {params.source_url}"
             raise LLMGraphBuilderException(message)
 
-        for group_name, page in grouped_pages.items():
+        for file_name, page in crawled_pages:
             try:
                 obj_source_node = sourceNode()
                 obj_source_node.file_type = 'text'
                 obj_source_node.file_source = params.source_type
                 obj_source_node.model = params.model
-                obj_source_node.url = urllib.parse.unquote(params.source_url)
+                obj_source_node.url = urllib.parse.unquote(page.metadata.get('source', params.source_url))
                 obj_source_node.created_at = datetime.now()
-                obj_source_node.file_name = group_name
+                obj_source_node.file_name = file_name
                 obj_source_node.language = page.metadata.get('language', 'N/A')
                 obj_source_node.file_size = sys.getsizeof(page.page_content)
                 obj_source_node.chunkNodeCount = 0
@@ -92,6 +92,10 @@ def create_source_node_graph_web_url(graph, params):
                 obj_source_node.communityNodeCount = 0
                 obj_source_node.communityRelCount = 0
                 graphDb_data_Access.create_source_node(obj_source_node)
+                graph.query(
+                    "MATCH (d:Document {fileName: $fn}) SET d.crawl_text = $text",
+                    {"fn": file_name, "text": page.page_content},
+                )
                 lst_file_name.append({'fileName': obj_source_node.file_name, 'fileSize': obj_source_node.file_size, 'url': obj_source_node.url, 'status': 'Success'})
                 success_count += 1
             except Exception:
@@ -152,6 +156,8 @@ async def extract_graph_from_file_local_file(credentials, params, merged_file_pa
 async def extract_graph_from_web_page(credentials, params):
   """
   Extract graph data from a web page.
+  For crawl-mode sources, reads stored content from the Document node
+  instead of re-fetching the original URL.
 
   Args:
       credentials: Database credentials.
@@ -161,7 +167,18 @@ async def extract_graph_from_web_page(credentials, params):
       dict: Processing latency and response details.
   """
   if params.retry_condition in ["", None] or params.retry_condition not in [DELETE_ENTITIES_AND_START_FROM_BEGINNING, START_FROM_LAST_PROCESSED_POSITION]:
-    pages = get_documents_from_web_page(params.source_url)
+    graph = create_graph_database_connection(credentials)
+    crawl_text_result = graph.query(
+        "MATCH (d:Document {fileName: $fn}) RETURN d.crawl_text AS crawl_text",
+        {"fn": params.file_name},
+    )
+    crawl_text = crawl_text_result[0]["crawl_text"] if crawl_text_result and crawl_text_result[0].get("crawl_text") else None
+
+    if crawl_text:
+      pages = [Document(page_content=crawl_text, metadata={"source": params.source_url, "title": params.file_name, "language": "N/A"})]
+    else:
+      pages = get_documents_from_web_page(params.source_url)
+
     if pages is None or len(pages)==0:
       raise LLMGraphBuilderException(f'Content is not available for given URL : {params.source_url}')
     return await processing_source(credentials, params, pages)
