@@ -1,3 +1,10 @@
+use tauri::Manager;
+use tauri_plugin_shell::ShellExt;
+use tauri_plugin_shell::process::CommandChild;
+use std::sync::Mutex;
+
+struct BackendProcess(Mutex<Option<CommandChild>>);
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
@@ -12,6 +19,20 @@ pub fn run() {
             .build(),
         )?;
       }
+
+      // Start backend process
+      let backend = app.shell()
+        .sidecar("coolkb-backend")
+        .expect("failed to create sidecar command")
+        .env("BACKEND_PORT", "3333")
+        .env("BACKEND_HOST", "127.0.0.1");
+
+      let (_receiver, child) = backend.spawn()
+        .expect("failed to spawn backend process");
+
+      // Store child process to keep it alive
+      app.manage(BackendProcess(Mutex::new(Some(child))));
+
       Ok(())
     })
     .run(tauri::generate_context!())
