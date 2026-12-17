@@ -312,16 +312,37 @@ async def extract_knowledge_graph_from_file(
         gc.collect()
             
 @app.post("/sources_list")
-async def get_source_list(credentials: Neo4jCredentials = Depends(get_neo4j_credentials)):
-    """Get the list of sources already present in the database."""
+async def get_source_list(
+    credentials: Neo4jCredentials = Depends(get_neo4j_credentials),
+    skip: int = Form(0),
+    limit: int = Form(100),
+    sort_by: str = Form("updatedAt"),
+    sort_order: str = Form("desc"),
+    search: str = Form(None),
+    status_filter: str = Form(None),
+    tag_filter: str = Form(None)
+):
+    """Get the list of sources already present in the database (with pagination, sorting, filtering)."""
     try:
         start = time.time()
-        result = await asyncio.to_thread(get_source_list_from_graph,credentials)
+        result, total = await asyncio.to_thread(
+            get_source_list_from_graph, credentials, skip, limit,
+            sort_by, sort_order, search, status_filter, tag_filter
+        )
         end = time.time()
         elapsed_time = end - start
         json_obj = {'api_name':'sources_list','db_url':credentials.uri, 'userName':credentials.userName, 'database':credentials.database, 'logging_time': formatted_time(datetime.now(timezone.utc)), 'elapsed_api_time':f'{elapsed_time:.2f}','email':credentials.email}
         logger.log_struct(json_obj, "INFO")
-        return create_api_response("Success",data=result, message=f"Total elapsed API time {elapsed_time:.2f}")
+        return {
+            "status": "Success",
+            "data": result,
+            "total": total,
+            "skip": skip,
+            "limit": limit,
+            "sort_by": sort_by,
+            "sort_order": sort_order,
+            "message": f"Total elapsed API time {elapsed_time:.2f}"
+        }
     except Exception as e:
         job_status = "Failed"
         message="Unable to fetch source list"
@@ -399,6 +420,8 @@ async def post_processing(credentials: Neo4jCredentials = Depends(get_neo4j_cred
     finally:
         gc.collect()
                 
+_active_chat_tasks: dict = {}
+
 @app.post("/chat_bot")
 async def chat_bot(
     credentials: Neo4jCredentials = Depends(get_neo4j_credentials),
@@ -407,12 +430,26 @@ async def chat_bot(
     document_names=Form(None),
     session_id=Form(None),
     mode=Form(None),
+    additional_context=Form(None),
     embedding_provider=Form(None),
     embedding_model=Form(None)
 ):
     """Run QA chat bot on the graph database."""
     logging.info(f"QA_RAG called at {datetime.now()}")
     qa_rag_start_time = time.time()
+
+    file_context = None
+    if additional_context:
+        try:
+            ctx = json.loads(additional_context)
+            extra_text = ctx.get('additionalText', '')
+            if extra_text:
+                file_context = extra_text
+        except (json.JSONDecodeError, TypeError):
+            pass
+
+    _active_chat_tasks[session_id] = asyncio.current_task()
+
     try:
         if mode == "graph":
             graph = create_graph_database_connection(credentials)
@@ -421,17 +458,20 @@ async def chat_bot(
         else:
             graph = create_graph_database_connection(credentials)
 
-        result = await asyncio.to_thread(QA_RAG, graph=graph, model=model, question=question, document_names=document_names, mode=mode, email=credentials.email, uri=credentials.uri, embedding_provider=embedding_provider, embedding_model=embedding_model)
+        result = await asyncio.to_thread(QA_RAG, graph=graph, model=model, question=question, document_names=document_names, mode=mode, email=credentials.email, uri=credentials.uri, embedding_provider=embedding_provider, embedding_model=embedding_model, file_context=file_context)
 
         total_call_time = time.time() - qa_rag_start_time
         logging.info(f"Total Response time is  {total_call_time:.2f} seconds")
         result["info"]["response_time"] = round(total_call_time, 2)
-        
+
         json_obj = {'api_name':'chat_bot','db_url':credentials.uri, 'userName':credentials.userName, 'database':credentials.database, 'document_names':document_names,
                              'session_id':session_id, 'mode':mode, 'logging_time': formatted_time(datetime.now(timezone.utc)), 'elapsed_api_time':f'{total_call_time:.2f}','email':credentials.email}
         logger.log_struct(json_obj, "INFO")
-        
+
         return create_api_response('Success',data=result)
+    except asyncio.CancelledError:
+        logging.info(f"Chat cancelled for session {session_id}")
+        return create_api_response('Success', message='Chat cancelled', data=mode)
     except Exception as e:
         error_details = str(e)
         job_status = "Failed"
@@ -439,7 +479,17 @@ async def chat_bot(
         logging.exception(f"{message}: {error_details}")
         return create_api_response(job_status,message=message, error=error_details, data=mode)
     finally:
+        _active_chat_tasks.pop(session_id, None)
         gc.collect()
+
+@app.post("/chat_cancel")
+async def chat_cancel(session_id=Form(None)):
+    """Cancel an in-progress chat request."""
+    task = _active_chat_tasks.pop(session_id, None)
+    if task and not task.done():
+        task.cancel()
+        return create_api_response('Success', message='Chat cancelled', data=session_id)
+    return create_api_response('Success', message='No active task found', data=session_id)
 
 @app.post("/chunk_entities")
 async def chunk_entities(
@@ -588,6 +638,65 @@ async def connect(credentials: Neo4jCredentials = Depends(get_neo4j_credentials)
         message=f"Connection failed to connect Neo4j database due to {error_details[:100]}"
         logging.exception(f'Failed to connect Neo4j database: {error_details}')
         return create_api_response(job_status, message=message, error=error_details)
+
+@app.post("/check_vector_index")
+async def check_vector_index(
+    credentials: Neo4jCredentials = Depends(get_neo4j_credentials_from_session)
+):
+    """检查当前数据库是否有向量索引，返回索引名称和维度信息"""
+    try:
+        start = time.time()
+        graph = create_graph_database_connection(credentials)
+
+        # 查询向量索引
+        result = graph.query("""
+            SHOW INDEXES YIELD name, type, labelsOrTypes, properties
+            WHERE type = 'VECTOR' OR type = 'vector'
+            RETURN name, labelsOrTypes, properties
+        """)
+
+        if not result:
+            return create_api_response('Success', data={"has_vector_index": False, "dimension": None, "index_name": None})
+
+        index_name = result[0]["name"] if result else None
+
+        # 查询一个 chunk 的 embedding 维度
+        chunk_result = graph.query("""
+            MATCH (c:Chunk)
+            WHERE c.chunk_embedding IS NOT NULL
+            RETURN size(c.chunk_embedding) as dimension
+            LIMIT 1
+        """)
+
+        dimension = None
+        if chunk_result:
+            dimension = chunk_result[0]["dimension"]
+
+        end = time.time()
+        elapsed_time = end - start
+        json_obj = {
+            'api_name': 'check_vector_index',
+            'db_url': credentials.uri,
+            'userName': credentials.userName,
+            'database': credentials.database,
+            'logging_time': formatted_time(datetime.now(timezone.utc)),
+            'elapsed_api_time': f'{elapsed_time:.2f}',
+            'email': credentials.email
+        }
+        logger.log_struct(json_obj, "INFO")
+
+        return create_api_response('Success', data={
+            "has_vector_index": True,
+            "dimension": dimension,
+            "index_name": index_name
+        })
+    except Exception as e:
+        error_details = str(e)
+        message = "Unable to check vector index"
+        logging.exception(message)
+        return create_api_response("Failed", message=message, error=error_details)
+    finally:
+        gc.collect()
 
 @app.post("/upload")
 async def upload_large_file_into_chunks(
