@@ -1,11 +1,28 @@
 import axios from 'axios';
 import { url } from '../utils/Utils';
 import { UserCredentials } from '../types';
+import { loadConfig } from '../utils/configStorage';
 
 const api = axios.create({
   baseURL: url(),
   data: {},
 });
+
+function getSelectedLLMConfig() {
+  const config = loadConfig();
+  if (!config.selectedLLMId) return null;
+
+  const llmConfig = config.llmConfigs.find((c) => c.id === config.selectedLLMId);
+  if (!llmConfig) return null;
+
+  // 返回后端需要的格式
+  return {
+    model: llmConfig.model,
+    base_url: llmConfig.baseUrl,
+    api_key: llmConfig.apiKey,
+    max_tokens: llmConfig.maxTokens || 8192,
+  };
+}
 
 // Store credentials globally for the interceptor
 let globalCredentials: UserCredentials | null = null;
@@ -51,6 +68,12 @@ api.interceptors.request.use(
       }
       if (globalCredentials.password && !config.data.has('password')) {
         config.data.append('password', btoa(globalCredentials.password));
+      }
+
+      // Inject LLM configuration
+      const llmConfig = getSelectedLLMConfig();
+      if (llmConfig && !config.data.has('llm_config')) {
+        config.data.append('llm_config', JSON.stringify(llmConfig));
       }
     } else if (globalCredentials && !(config.data instanceof FormData)) {
       // Convert plain object to FormData and add credentials
