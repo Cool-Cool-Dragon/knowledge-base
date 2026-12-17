@@ -4,7 +4,7 @@ import os
 import json
 import logging
 import socket
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Optional
 import requests
 from src.entities.user_credential import Neo4jCredentials
@@ -35,7 +35,7 @@ class EmbeddingConfig:
     """Embedding configuration passed from frontend"""
     provider: str        # 'sentence-transformer' | 'qwen' | 'tencent' | 'openai'
     model: str
-    api_key: Optional[str] = None
+    api_key: Optional[str] = field(default=None, repr=False)  # repr=False to prevent accidental logging
     base_url: Optional[str] = None
 
 
@@ -148,23 +148,34 @@ def _get_bedrock_embeddings(model_name: str):
         logging.error(f"An unexpected error occurred: {e}")
         raise
 
-def _get_qwen_embeddings(model_name: str):
+def _get_qwen_embeddings(
+    model_name: str,
+    api_key: Optional[str] = None,
+    base_url: Optional[str] = None,
+):
     """
     Creates and returns a Qwen text embedding using DashScope OpenAI-compatible API.
     Args:
         model_name (str): The embedding model name (e.g., "text-embedding-v3").
+        api_key (str, optional): API key. Defaults to None (uses env var).
+        base_url (str, optional): API endpoint. Defaults to None (uses env var or DashScope default).
     Returns:
         OpenAIEmbeddings: An instance configured for DashScope's OpenAI-compatible endpoint.
     """
     try:
-        env_value = get_value_from_env("QWEN_EMBEDDING_MODEL_KEY")
-        if not env_value:
-            raise ValueError("Environment variable 'QWEN_EMBEDDING_MODEL_KEY' is not set.")
-        api_endpoint, api_key = env_value.split(",")
+        # Use provided api_key/base_url, or fall back to env var
+        if not api_key or not base_url:
+            env_value = get_value_from_env("QWEN_EMBEDDING_MODEL_KEY")
+            if not env_value:
+                raise ValueError("Environment variable 'QWEN_EMBEDDING_MODEL_KEY' is not set.")
+            env_endpoint, env_key = env_value.split(",")
+            api_key = api_key or env_key.strip()
+            base_url = base_url or env_endpoint.strip()
+
         embeddings = OpenAIEmbeddings(
             model=model_name,
-            api_key=api_key.strip(),
-            base_url=api_endpoint.strip(),
+            api_key=api_key,
+            base_url=base_url,
         )
         return embeddings
     except Exception as e:
@@ -337,13 +348,20 @@ def create_graph_database_connection(credentials):
 
 
 
-def load_embedding_model(embedding_provider: str, embedding_model_name: str):
+def load_embedding_model(
+    embedding_provider: str,
+    embedding_model_name: str,
+    api_key: Optional[str] = None,
+    base_url: Optional[str] = None,
+):
     """
     Load the appropriate embedding model and return its instance and dimension.
 
     Args:
         embedding_provider (str): The provider name (e.g., "openai", "gemini", "titan", "sentence-transformer").
         embedding_model_name (str): The specific model name.
+        api_key (str, optional): API key for cloud providers. Defaults to None (uses env vars).
+        base_url (str, optional): Custom API endpoint. Defaults to None.
 
     Returns:
         tuple: (embedding_instance, dimension)
@@ -401,16 +419,20 @@ def load_embedding_model(embedding_provider: str, embedding_model_name: str):
     dimension = model_dimensions[provider][model]
 
     if provider == "openai":
-        embeddings = OpenAIEmbeddings(model=model)
+        embeddings = OpenAIEmbeddings(
+            model=model,
+            api_key=api_key,  # None will use env var OPENAI_API_KEY
+            base_url=base_url,  # None will use default OpenAI endpoint
+        )
     elif provider == "gemini":
-        embeddings = GoogleGenerativeAIEmbeddings(model=model, vertexai= True)
+        embeddings = GoogleGenerativeAIEmbeddings(model=model, vertexai=True)
     elif provider == "titan":
         embeddings = _get_bedrock_embeddings(model)
     elif provider == "sentence-transformer":
         model_path = "./local_model"
         embeddings = _get_sentence_transformer_embedding(model, model_path)
     elif provider == "qwen":
-        embeddings = _get_qwen_embeddings(model)
+        embeddings = _get_qwen_embeddings(model, api_key=api_key, base_url=base_url)
     elif provider == "tencent":
         embeddings = _get_tencent_embeddings(model)
     else:
@@ -870,10 +892,17 @@ def get_user_embedding_model(email: str, uri: str, config: Optional[EmbeddingCon
     try:
         # --- Priority 1: Frontend-provided config ---
         if config:
+            if not config.provider or not config.model:
+                raise ValueError("Embedding config must have provider and model")
             embedding_provider = config.provider
             embedding_model = config.model
             logging.info("Using frontend-provided embedding config: provider=%s, model=%s", embedding_provider, embedding_model)
-            _, embedding_dimension = load_embedding_model(embedding_provider, embedding_model)
+            _, embedding_dimension = load_embedding_model(
+                embedding_provider,
+                embedding_model,
+                api_key=config.api_key,
+                base_url=config.base_url,
+            )
             return embedding_provider, embedding_model, embedding_dimension, allow_embedding_change
 
         # --- Priority 2 & 3: Environment / DB lookup (existing logic) ---
