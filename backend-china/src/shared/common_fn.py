@@ -88,8 +88,13 @@ class FastembedEmbeddings:
     def __init__(self, model_name: str):
         from fastembed import TextEmbedding
         canonical = _canonical_fastembed_model_name(model_name)
-        logging.info(f"Loading fastembed model: {canonical} (first load downloads ~90MB)")
-        self._model = TextEmbedding(model_name=canonical)
+        # Try to use HuggingFace cache if available (faster, already downloaded)
+        cache_dir = os.environ.get("FASTEMBED_CACHE_PATH")
+        logging.info(f"Loading fastembed model: {canonical}")
+        if cache_dir:
+            self._model = TextEmbedding(model_name=canonical, cache_dir=cache_dir)
+        else:
+            self._model = TextEmbedding(model_name=canonical)
         self._dim = self._model.embedding_size
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
