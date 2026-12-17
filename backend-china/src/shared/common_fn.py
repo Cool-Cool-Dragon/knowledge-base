@@ -8,8 +8,6 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 import requests
 from src.entities.user_credential import Neo4jCredentials
-from transformers import AutoTokenizer, AutoModel
-from langchain_huggingface import HuggingFaceEmbeddings
 from threading import Lock, RLock
 from urllib.parse import urlparse
 from src.shared.llm_graph_builder_exception import LLMGraphBuilderException
@@ -69,38 +67,43 @@ _embedding_instances = {}
 _embedding_locks = {}
 
 
-def _canonical_sentence_transformer_model_name(model_name: str) -> str:
-    """Map short aliases to canonical Hugging Face sentence-transformer IDs."""
+def _canonical_fastembed_model_name(model_name: str) -> str:
+    """Map short aliases to canonical fastembed model IDs."""
     aliases = {
         "all-MiniLM-L6-v2": "sentence-transformers/all-MiniLM-L6-v2",
         "all-MiniLM-L12-v2": "sentence-transformers/all-MiniLM-L12-v2",
-        "paraphrase-multilingual-mpnet-v2": "sentence-transformers/paraphrase-multilingual-mpnet-v2",
+        "paraphrase-multilingual-mpnet-v2": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
         "bge-large-zh": "BAAI/bge-large-zh-v1.5",
         "bge-base-zh": "BAAI/bge-base-zh-v1.5",
         "bge-m3": "BAAI/bge-m3",
+        "bge-small-zh": "BAAI/bge-small-zh-v1.5",
     }
     return aliases.get(model_name, model_name)
 
-def _ensure_sentence_transformer_model_downloaded(model_name: str, model_path: str):
-    """
-    Download and cache the sentence-transformer model if not already present.
-    """
-    if os.path.isdir(model_path):
-        logging.info(f"Model already downloaded at: {model_path}")
-        return
-    download_name = _canonical_sentence_transformer_model_name(model_name)
-    logging.info(f"Downloading model {download_name} to: {model_path}")
-    tokenizer = AutoTokenizer.from_pretrained(download_name)
-    model = AutoModel.from_pretrained(download_name)
-    tokenizer.save_pretrained(model_path)
-    model.save_pretrained(model_path)
-    logging.info("Model downloaded and saved.")
 
-def _get_sentence_transformer_embedding(model_name: str, model_path: str = "./local_model"):
-    """
-    Threadsafe singleton for HuggingFaceEmbeddings for any sentence-transformer model.
-    Uses a per-model subdirectory so multiple models coexist.
-    """
+class FastembedEmbeddings:
+    """Lightweight ONNX-based embeddings using fastembed (no torch required)."""
+
+    def __init__(self, model_name: str):
+        from fastembed import TextEmbedding
+        canonical = _canonical_fastembed_model_name(model_name)
+        logging.info(f"Loading fastembed model: {canonical} (first load downloads ~90MB)")
+        self._model = TextEmbedding(model_name=canonical)
+        self._dim = self._model.embedding_size
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [list(e) for e in self._model.embed(texts)]
+
+    def embed_query(self, text: str) -> list[float]:
+        return list(self._model.query_embed([text]))[0]
+
+    @property
+    def dim(self):
+        return self._dim
+
+
+def _get_sentence_transformer_embedding(model_name: str):
+    """Threadsafe singleton for FastembedEmbeddings (ONNX runtime, no torch)."""
     if model_name not in _embedding_locks:
         _embedding_locks[model_name] = Lock()
     if model_name in _embedding_instances:
@@ -108,10 +111,8 @@ def _get_sentence_transformer_embedding(model_name: str, model_path: str = "./lo
     with _embedding_locks[model_name]:
         if model_name in _embedding_instances:
             return _embedding_instances[model_name]
-        model_dir = os.path.join(model_path, model_name.replace("/", "_"))
-        _ensure_sentence_transformer_model_downloaded(model_name, model_dir)
-        _embedding_instances[model_name] = HuggingFaceEmbeddings(model_name=model_dir)
-        logging.info(f"Embedding model {model_name} initialized.")
+        _embedding_instances[model_name] = FastembedEmbeddings(model_name)
+        logging.info(f"Fastembed model {model_name} initialized (dim={_embedding_instances[model_name].dim}).")
         return _embedding_instances[model_name]
 
 def _get_bedrock_embeddings(model_name: str):
@@ -389,16 +390,16 @@ def load_embedding_model(
             "sentence-transformers/all-MiniLM-L6-v2": 384,
             "all-MiniLM-L12-v2": 384,
             "sentence-transformers/all-MiniLM-L12-v2": 384,
-            "paraphrase-multilingual-mpnet-v2": 768,
-            "sentence-transformers/paraphrase-multilingual-mpnet-v2": 768,
+            "paraphrase-multilingual-mpnet-v2": 384,
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2": 384,
             "bge-large-zh": 1024,
             "BAAI/bge-large-zh-v1.5": 1024,
             "bge-base-zh": 768,
             "BAAI/bge-base-zh-v1.5": 768,
             "bge-m3": 1024,
             "BAAI/bge-m3": 1024,
-            "Qwen/Qwen3-Embedding-0.6B": 1024,
-            "qwen3-embedding-0.6b": 1024,
+            "bge-small-zh": 512,
+            "BAAI/bge-small-zh-v1.5": 512,
         },
         "qwen": {
             "text-embedding-v3": 1024,
@@ -429,8 +430,7 @@ def load_embedding_model(
     elif provider == "titan":
         embeddings = _get_bedrock_embeddings(model)
     elif provider == "sentence-transformer":
-        model_path = "./local_model"
-        embeddings = _get_sentence_transformer_embedding(model, model_path)
+        embeddings = _get_sentence_transformer_embedding(model)
     elif provider == "qwen":
         embeddings = _get_qwen_embeddings(model, api_key=api_key, base_url=base_url)
     elif provider == "tencent":
