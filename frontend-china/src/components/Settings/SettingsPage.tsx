@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Typography, Button } from '@neo4j-ndl/react';
-import { ArrowLeftIconOutline, PlusIconOutline } from '@neo4j-ndl/react/icons';
+import { ArrowLeftIconOutline } from '@neo4j-ndl/react/icons';
 import { useNavigate } from 'react-router-dom';
 import { LLMConfigList } from './LLMConfigList';
 import { LLMConfigWizard } from './LLMConfigWizard';
@@ -33,11 +33,8 @@ export function SettingsPage() {
                 配置 AI 模型 API，用于文档处理和智能问答
               </Typography>
             </div>
-            <Button fill='filled' size='small' onClick={() => setIsWizardOpen(true)}>
-              <span className='flex items-center gap-1.5'>
-                <PlusIconOutline />
-                添加模型
-              </span>
+            <Button fill='outlined' size='medium' onClick={() => setIsWizardOpen(true)}>
+              + 添加模型
             </Button>
           </div>
           <LLMConfigList />
