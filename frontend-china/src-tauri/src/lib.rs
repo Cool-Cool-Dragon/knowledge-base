@@ -1,9 +1,8 @@
 use tauri::Manager;
-use tauri_plugin_shell::ShellExt;
-use tauri_plugin_shell::process::CommandChild;
+use std::process::{Command, Child, Stdio};
 use std::sync::Mutex;
 
-struct BackendProcess(Mutex<Option<CommandChild>>);
+struct BackendProcess(Mutex<Option<Child>>);
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -20,22 +19,23 @@ pub fn run() {
         )?;
       }
 
-      // Get the resource directory where _internal is bundled
       let resource_dir = app.path().resource_dir()
         .expect("failed to get resource directory");
 
-      // Start backend process
-      // Note: sidecar automatically runs from resource_dir, so .env in _internal/ will be found
-      let backend = app.shell()
-        .sidecar("coolkb-backend")
-        .expect("failed to create sidecar command")
-        .env("BACKEND_PORT", "3333")
-        .env("BACKEND_HOST", "127.0.0.1");
+      // _internal/ is at Resources/binaries/_internal/
+      // backend binary is at Resources/binaries/coolkb-backend (copied alongside _internal)
+      let binaries_dir = resource_dir.join("binaries");
+      let backend_bin = binaries_dir.join("coolkb-backend");
 
-      let (_receiver, child) = backend.spawn()
+      let child = Command::new(&backend_bin)
+        .env("BACKEND_PORT", "3333")
+        .env("BACKEND_HOST", "127.0.0.1")
+        .current_dir(&binaries_dir)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
         .expect("failed to spawn backend process");
 
-      // Store child process to keep it alive
       app.manage(BackendProcess(Mutex::new(Some(child))));
 
       Ok(())
