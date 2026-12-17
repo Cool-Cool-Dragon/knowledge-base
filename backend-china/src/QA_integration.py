@@ -28,7 +28,7 @@ from langchain_aws import ChatBedrock
 from langchain_ollama import ChatOllama
 
 # Local imports
-from src.llm import get_llm
+from src.llm import get_llm, LLMConfig
 from src.shared.common_fn import load_embedding_model, get_value_from_env
 from src.shared.constants import (
     CHAT_SYSTEM_TEMPLATE, CHAT_DOCUMENT_LIMIT, DEFAULT_DOCUMENT_LIMIT, CHAT_ENTITY_VECTOR_MODE,
@@ -421,13 +421,13 @@ def get_neo4j_retriever(graph, document_names,chat_mode_settings, score_threshol
         raise Exception(f"An error occurred while retrieving the Neo4jVector index or creating the retriever. Please drop and create a new vector index '{index_name}': {e}") from e 
 
 
-def setup_chat(model, graph, document_names, chat_mode_settings, embedding_provider, embedding_model):
+def setup_chat(model, graph, document_names, chat_mode_settings, embedding_provider, embedding_model, llm_config=None):
     start_time = time.time()
     try:
         if model == "diffbot":
              model = get_value_from_env("DEFAULT_DIFFBOT_CHAT_MODEL","openai_gpt_6_luna")
-        
-        llm, model_name, _ = get_llm(model=model)
+
+        llm, model_name, _ = get_llm(model=model, llm_config=llm_config)
         logging.info(f"Model called in chat: {model} (version: {model_name})")
 
         retriever = get_neo4j_retriever(graph=graph, chat_mode_settings=chat_mode_settings, document_names=document_names, embedding_provider=embedding_provider, embedding_model=embedding_model)
@@ -442,7 +442,7 @@ def setup_chat(model, graph, document_names, chat_mode_settings, embedding_provi
     
     return llm, doc_retriever, model_name
 
-def process_chat_response(messages, history, question, model, graph, document_names, chat_mode_settings, email=None, uri=None, embedding_provider=None, embedding_model=None, session_id=None):
+def process_chat_response(messages, history, question, model, graph, document_names, chat_mode_settings, email=None, uri=None, embedding_provider=None, embedding_model=None, session_id=None, file_context=None, llm_config=None):
     try:
         # if get_value_from_env("TRACK_USER_USAGE", "false", "bool"):
         #     try:
@@ -450,11 +450,22 @@ def process_chat_response(messages, history, question, model, graph, document_na
         #     except LLMGraphBuilderException as e:
         #         logging.error(str(e))
         #         raise RuntimeError(str(e))
-        llm, doc_retriever, model_version = setup_chat(model, graph, document_names, chat_mode_settings,embedding_provider, embedding_model)
-        
-        docs,transformed_question = retrieve_documents(doc_retriever, messages)  
+        llm, doc_retriever, model_version = setup_chat(model, graph, document_names, chat_mode_settings,embedding_provider, embedding_model, llm_config=llm_config)
 
-        if docs:
+        docs,transformed_question = retrieve_documents(doc_retriever, messages)
+
+        if file_context:
+            formatted_docs = file_context
+            rag_chain = get_rag_chain(llm=llm)
+            ai_response = rag_chain.invoke({
+                "messages": messages[:-1],
+                "context": formatted_docs,
+                "input": question
+            })
+            content = ai_response.content
+            total_tokens = len(content) // 4
+            result = {"sources": list(), "nodedetails": {"chunkdetails": [], "entitydetails": [], "communitydetails": []}, "entities": {"entityids": [], "relationshipids": []}}
+        elif docs:
             content, result, total_tokens,formatted_docs = process_documents(docs, question, messages, llm, model, chat_mode_settings)
             # if get_value_from_env("TRACK_USER_USAGE", "false", "bool"):
             #     latest_token = track_token_usage(email=email, uri=uri, usage=total_tokens, last_used_model=model, operation_type="chat")
@@ -565,12 +576,12 @@ def summarize_and_log(history, stored_messages, llm, graph=None, session_id=None
         logging.error(f"An error occurred while summarizing messages: {e}", exc_info=True)
         return False
       
-def create_graph_chain(model, graph):
+def create_graph_chain(model, graph, llm_config=None):
     try:
         logging.info(f"Graph QA Chain using LLM model: {model}")
 
-        cypher_llm,model_name, _ = get_llm(model)
-        qa_llm,model_name, _ = get_llm(model)
+        cypher_llm,model_name, _ = get_llm(model, llm_config=llm_config)
+        qa_llm,model_name, _ = get_llm(model, llm_config=llm_config)
         graph_chain = GraphCypherQAChain.from_llm(
             cypher_llm=cypher_llm,
             qa_llm=qa_llm,
@@ -611,9 +622,9 @@ def get_graph_response(graph_chain, question):
     except Exception as e:
         logging.error(f"An error occurred while getting the graph response : {e}")
 
-def process_graph_response(model, graph, question, messages, history, session_id=None):
+def process_graph_response(model, graph, question, messages, history, session_id=None, llm_config=None):
     try:
-        graph_chain, qa_llm, model_version = create_graph_chain(model, graph)
+        graph_chain, qa_llm, model_version = create_graph_chain(model, graph, llm_config=llm_config)
         
         graph_response = get_graph_response(graph_chain, question)
 
@@ -714,7 +725,7 @@ def get_chat_mode_settings(mode,settings_map=CHAT_MODE_CONFIG_MAP):
 
     return chat_mode_settings
     
-def QA_RAG(graph, model, question, document_names, mode, email=None, uri=None, embedding_provider=None, embedding_model=None):
+def QA_RAG(graph, model, question, document_names, mode, email=None, uri=None, embedding_provider=None, embedding_model=None, file_context=None, llm_config=None):
     logging.info(f"Chat Mode: {mode}")
 
     session_id = get_user_session_id(email, uri)
@@ -725,13 +736,13 @@ def QA_RAG(graph, model, question, document_names, mode, email=None, uri=None, e
     messages.append(user_question)
 
     if mode == CHAT_GRAPH_MODE:
-        result = process_graph_response(model, graph, question, messages, history, session_id)
+        result = process_graph_response(model, graph, question, messages, history, session_id, llm_config=llm_config)
     else:
         chat_mode_settings = get_chat_mode_settings(mode=mode)
         document_names= list(map(str.strip, json.loads(document_names)))
         if document_names and not chat_mode_settings["document_filter"]:
             result =  {
-                "session_id": "",  
+                "session_id": "",
                 "message": "Please deselect all documents in the table before using this chat mode",
                 "info": {
                     "sources": [],
@@ -746,8 +757,8 @@ def QA_RAG(graph, model, question, document_names, mode, email=None, uri=None, e
                 "user": "chatbot"
             }
         else:
-            result = process_chat_response(messages,history, question, model, graph, document_names,chat_mode_settings, email, uri, embedding_provider, embedding_model, session_id)
+            result = process_chat_response(messages,history, question, model, graph, document_names,chat_mode_settings, email, uri, embedding_provider, embedding_model, session_id, file_context, llm_config=llm_config)
 
     result["session_id"] = session_id
-    
+
     return result

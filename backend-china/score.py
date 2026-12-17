@@ -23,6 +23,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from src.QA_integration import QA_RAG, clear_chat_history, get_chat_history
+from src.llm import parse_llm_config
 from src.api_response import create_api_response
 from src.auth_middleware import BearerAuthMiddleware
 from src.chunkid_entities import get_entities_from_chunkids
@@ -432,7 +433,8 @@ async def chat_bot(
     mode=Form(None),
     additional_context=Form(None),
     embedding_provider=Form(None),
-    embedding_model=Form(None)
+    embedding_model=Form(None),
+    llm_config=Form(None)
 ):
     """Run QA chat bot on the graph database."""
     logging.info(f"QA_RAG called at {datetime.now()}")
@@ -458,7 +460,8 @@ async def chat_bot(
         else:
             graph = create_graph_database_connection(credentials)
 
-        result = await asyncio.to_thread(QA_RAG, graph=graph, model=model, question=question, document_names=document_names, mode=mode, email=credentials.email, uri=credentials.uri, embedding_provider=embedding_provider, embedding_model=embedding_model, file_context=file_context)
+        parsed_llm_config = parse_llm_config(llm_config)
+        result = await asyncio.to_thread(QA_RAG, graph=graph, model=model, question=question, document_names=document_names, mode=mode, email=credentials.email, uri=credentials.uri, embedding_provider=embedding_provider, embedding_model=embedding_model, file_context=file_context, llm_config=parsed_llm_config)
 
         total_call_time = time.time() - qa_rag_start_time
         logging.info(f"Total Response time is  {total_call_time:.2f} seconds")
