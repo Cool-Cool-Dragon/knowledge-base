@@ -39,8 +39,9 @@ export function LLMConfigProvider({ children }: { children: ReactNode }) {
   const addConfig = (config: Omit<UserLLMConfig, 'id' | 'createdAt'>) => {
     const newConfig = configStorage.addLLMConfig(config);
     setConfigs((prev) => [...prev, newConfig]);
-    // 自动选中新添加的配置
-    selectConfig(newConfig.id);
+    // 直接设置选中的配置，避免 stale closure 问题
+    configStorage.selectLLMConfig(newConfig.id);
+    setSelectedConfig(newConfig);
   };
 
   const updateConfig = (id: string, updates: Partial<UserLLMConfig>) => {
@@ -82,6 +83,11 @@ export function LLMConfigProvider({ children }: { children: ReactNode }) {
       const appConfig = configStorage.loadConfig();
       setConfigs(appConfig.llmConfigs);
       setEmbeddingConfigState(appConfig.embeddingConfig);
+      // 更新 selectedConfig
+      if (appConfig.selectedLLMId) {
+        const selected = appConfig.llmConfigs.find((c) => c.id === appConfig.selectedLLMId);
+        setSelectedConfig(selected || null);
+      }
     }
     return result;
   };
