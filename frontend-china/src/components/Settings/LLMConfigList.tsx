@@ -1,20 +1,17 @@
 import { useLLMConfig } from '../../context/LLMConfigContext';
 import { getProviderById } from '../../utils/llmProviderPresets';
+import { Typography } from '@neo4j-ndl/react';
+import { TrashIconOutline } from '@neo4j-ndl/react/icons';
 
 export function LLMConfigList() {
   const { configs, selectedConfig, selectConfig, deleteConfig } = useLLMConfig();
 
   if (configs.length === 0) {
     return (
-      <div className='py-12 text-center'>
-        <div className='w-12 h-12 mx-auto mb-3 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center'>
-          <svg width='20' height='20' viewBox='0 0 20 20' fill='none' className='text-gray-400'>
-            <path d='M10 6V14M6 10H14' stroke='currentColor' strokeWidth='1.5' strokeLinecap='round'/>
-          </svg>
-        </div>
-        <p className='text-[13px] text-gray-500 dark:text-gray-400'>
-          暂无配置，点击上方按钮添加
-        </p>
+      <div className='p-8 text-center n-bg-palette-neutral-bg-weak rounded-lg'>
+        <Typography variant='body-medium' className='n-text-palette-neutral-text-weak'>
+          暂无配置，点击上方"添加模型"按钮开始
+        </Typography>
       </div>
     );
   }
@@ -30,39 +27,41 @@ export function LLMConfigList() {
             key={config.id}
             onClick={() => selectConfig(config.id)}
             className={`
-              group relative flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all
+              group flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors
               ${isSelected
-                ? 'bg-blue-50 dark:bg-blue-900/20 ring-1 ring-blue-500 dark:ring-blue-400'
-                : 'bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-750 border border-gray-200 dark:border-gray-700'
+                ? 'n-bg-palette-primary-bg-weak border-2 n-border-palette-primary-border-strong'
+                : 'n-bg-palette-neutral-bg-weak border-2 border-transparent hover:n-bg-palette-neutral-bg-strong'
               }
             `}
           >
             {/* Provider avatar */}
             <div className={`
-              w-10 h-10 rounded-lg flex items-center justify-center text-[13px] font-semibold shrink-0
+              w-10 h-10 rounded-lg flex items-center justify-center shrink-0
               ${isSelected
-                ? 'bg-blue-500 text-white'
-                : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
+                ? 'n-bg-palette-primary-bg-strong n-text-palette-primary-text-inverse'
+                : 'n-bg-palette-neutral-bg-strong n-text-palette-neutral-text-default'
               }
             `}>
-              {provider?.name?.charAt(0) || config.provider.charAt(0).toUpperCase()}
+              <Typography variant='body-medium' className='font-semibold'>
+                {provider?.name?.charAt(0) || config.provider.charAt(0).toUpperCase()}
+              </Typography>
             </div>
 
             {/* Config info */}
             <div className='flex-1 min-w-0'>
               <div className='flex items-center gap-2'>
-                <span className='text-[14px] font-medium text-gray-900 dark:text-gray-100 truncate'>
+                <Typography variant='body-medium' className='font-medium truncate'>
                   {config.name}
-                </span>
+                </Typography>
                 {isSelected && (
-                  <span className='shrink-0 px-2 py-0.5 text-[11px] font-medium text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/40 rounded-full'>
+                  <span className='shrink-0 px-2 py-0.5 text-[11px] rounded-full n-bg-palette-primary-bg-selected n-text-palette-primary-text'>
                     使用中
                   </span>
                 )}
               </div>
-              <p className='text-[12px] text-gray-500 dark:text-gray-400 truncate'>
+              <Typography variant='body-small' className='n-text-palette-neutral-text-weak truncate'>
                 {provider?.name || config.provider} · {config.model}
-              </p>
+              </Typography>
             </div>
 
             {/* Delete button */}
@@ -73,11 +72,9 @@ export function LLMConfigList() {
                   deleteConfig(config.id);
                 }
               }}
-              className='opacity-0 group-hover:opacity-100 p-2 -mr-1 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all'
+              className='opacity-0 group-hover:opacity-100 p-1.5 rounded n-text-palette-neutral-text-weak hover:n-text-palette-danger-text-strong hover:n-bg-palette-danger-bg-weak transition-all'
             >
-              <svg width='16' height='16' viewBox='0 0 16 16' fill='none'>
-                <path d='M5.5 6.5V12M8 6.5V12M10.5 6.5V12M3 4.5H13M6 4.5V3.5C6 3.22386 6.22386 3 6.5 3H9.5C9.77614 3 10 3.22386 10 3.5V4.5M12 4.5V12.5C12 12.7761 11.7761 13 11.5 13H4.5C4.22386 13 4 12.7761 4 12.5V4.5H12Z' stroke='currentColor' strokeWidth='1.2' strokeLinecap='round' strokeLinejoin='round'/>
-              </svg>
+              <TrashIconOutline />
             </button>
           </div>
         );
