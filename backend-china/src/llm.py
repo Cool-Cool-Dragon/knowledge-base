@@ -1,3 +1,4 @@
+import json
 import logging
 from dataclasses import dataclass
 from langchain_core.documents import Document
@@ -20,6 +21,23 @@ class LLMConfig:
     base_url: str        # API 端点
     api_key: str         # API 密钥
     max_tokens: int = 8192
+
+def parse_llm_config(llm_config_json: str) -> LLMConfig | None:
+    """从 JSON 字符串解析 LLM 配置"""
+    if not llm_config_json:
+        return None
+
+    try:
+        config = json.loads(llm_config_json)
+        return LLMConfig(
+            model=config.get("model"),
+            base_url=config.get("base_url"),
+            api_key=config.get("api_key"),
+            max_tokens=config.get("max_tokens", 8192)
+        )
+    except (json.JSONDecodeError, KeyError) as e:
+        logging.warning(f"Failed to parse llm_config: {e}")
+        return None
 
 def _parse_max_tokens(env_value: str, default: int = 8192) -> int:
     """Parse optional max_tokens from env value. Format: '...,max_tokens'. Returns int."""
