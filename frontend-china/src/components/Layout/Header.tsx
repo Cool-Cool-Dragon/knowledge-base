@@ -20,7 +20,7 @@ import { useMessageContext } from '../../context/UserMessages';
 import { RiChatSettingsLine } from 'react-icons/ri';
 import ChatModeToggle from '../ChatBot/ChatModeToggle';
 import { HeaderProp } from '../../types';
-import { downloadClickHandler, getIsLoading } from '../../utils/Utils';
+import { downloadClickHandler, getIsLoading, openExternal } from '../../utils/Utils';
 import Profile from '../User/Profile';
 import { useAuth0 } from '@auth0/auth0-react';
 import { SettingsModal } from '../Settings/SettingsPage';
@@ -30,7 +30,7 @@ const Header: React.FC<HeaderProp> = ({ chatOnly, deleteOnClick, setOpenConnecti
   const navigate = useNavigate();
   const { messages } = useMessageContext();
   const handleURLClick = useCallback((url: string) => {
-    window.open(url, '_blank');
+    openExternal(url);
   }, []);
   const downloadLinkRef = useRef<HTMLAnchorElement>(null);
   const { loginWithRedirect, isAuthenticated } = useAuth0();
@@ -77,7 +77,7 @@ const Header: React.FC<HeaderProp> = ({ chatOnly, deleteOnClick, setOpenConnecti
       navigate(chatUrl, { state: { messages, isLoading } });
     } else {
       const chatUrl = `/chat-only?openModal=true`;
-      window.open(chatUrl, '_blank');
+      openExternal(chatUrl);
     }
   }, [messages, connectionStatus, navigate]);
 

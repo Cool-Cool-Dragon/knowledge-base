@@ -1,5 +1,6 @@
 import { Dispatch, SetStateAction, useEffect, useState, useCallback, useReducer } from 'react';
 import { useLocation } from 'react-router';
+import { useSearchParams } from 'react-router-dom';
 import { MessageContextWrapper, useMessageContext } from '../../context/UserMessages';
 import UserCredentialsWrapper, { useCredentials } from '../../context/UserCredentials';
 import { FileContextProvider } from '../../context/UsersFiles';
@@ -29,6 +30,7 @@ const loadChatHistory = async (setMessages: Dispatch<SetStateAction<Messages[]>>
 };
 
 const ChatContent: React.FC<ChatProps> = ({ chatMessages }) => {
+  const [searchParams] = useSearchParams();
   const { clearHistoryData, messages, setMessages, setClearHistoryData, setIsDeleteChatLoading, isDeleteChatLoading } =
     useMessageContext();
   const { setUserCredentials, setConnectionStatus, connectionStatus, setShowDisconnectButton } = useCredentials();
@@ -86,7 +88,7 @@ const ChatContent: React.FC<ChatProps> = ({ chatMessages }) => {
   }, [chatMessages, setUserCredentials, setConnectionStatus, setShowDisconnectButton, setMessages]);
 
   const initialiseConnection = useCallback(async () => {
-    const urlParams = new URLSearchParams(window.location.search);
+    const urlParams = searchParams;
     const uri = urlParams.get('uri');
     const user = urlParams.get('user');
     const encodedPassword = urlParams.get('password');
@@ -126,7 +128,7 @@ const ChatContent: React.FC<ChatProps> = ({ chatMessages }) => {
       } else {
         await loadChatHistory(setMessages);
       }
-      window.history.replaceState({}, document.title, window.location.pathname);
+      window.history.replaceState({}, document.title, `#${window.location.hash.split('?')[0]}`);
     }
   }, [chatMessages, setUserCredentials, setConnectionStatus, setMessages, resolveConnectionFromBackend]);
 
@@ -144,9 +146,10 @@ const ChatContent: React.FC<ChatProps> = ({ chatMessages }) => {
     setConnectionStatus(true);
     setShowDisconnectButton(true);
     setOpenConnection((prev) => ({ ...prev, openPopUp: false }));
-    const urlParams = new URLSearchParams(window.location.search);
-    urlParams.delete('openModal');
-    window.history.replaceState({}, document.title, `${window.location.pathname}?${urlParams.toString()}`);
+    const params = new URLSearchParams(searchParams);
+    params.delete('openModal');
+    const newUrl = params.toString() ? `?${params.toString()}` : '';
+    window.history.replaceState({}, document.title, `#${window.location.hash.split('?')[0]}${newUrl}`);
   };
   /**
    * Clears chat history by calling the API.

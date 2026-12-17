@@ -4,6 +4,7 @@ import { ChevronDownIconOutline } from '@neo4j-ndl/react/icons';
 import { useAuth0 } from '@auth0/auth0-react';
 import { getTokenLimits, TokenLimitsResponse } from '../../services/TokenLimits';
 import { useCredentials } from '../../context/UserCredentials';
+import { openExternal } from '../../utils/Utils';
 
 export default function Profile() {
   const [showMenu, setShowOpen] = useState<boolean>(false);
@@ -120,7 +121,7 @@ export default function Profile() {
       items.push({
         title: '申请提高 Token 限额',
         onClick: () => {
-          window.open('mailto:coolcooldragon@hotmail.com', '_blank');
+          openExternal('mailto:coolcooldragon@hotmail.com');
         },
         disabled: false,
       });

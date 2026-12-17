@@ -77,6 +77,7 @@ def _canonical_fastembed_model_name(model_name: str) -> str:
         "bge-base-zh": "BAAI/bge-base-zh-v1.5",
         "bge-m3": "BAAI/bge-m3",
         "bge-small-zh": "BAAI/bge-small-zh-v1.5",
+        "Qwen3-Embedding-0.6B": "Qwen/Qwen3-Embedding-0.6B",
     }
     return aliases.get(model_name, model_name)
 
@@ -400,6 +401,7 @@ def load_embedding_model(
             "BAAI/bge-m3": 1024,
             "bge-small-zh": 512,
             "BAAI/bge-small-zh-v1.5": 512,
+            "Qwen/Qwen3-Embedding-0.6B": 1024,
         },
         "qwen": {
             "text-embedding-v3": 1024,

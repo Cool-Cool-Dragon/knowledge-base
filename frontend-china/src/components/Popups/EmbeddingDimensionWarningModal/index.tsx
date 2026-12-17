@@ -3,6 +3,7 @@ import { memo, useState } from 'react';
 import { EmbeddingModelOption } from '../../../utils/Constants';
 import { showErrorToast } from '../../../utils/Toasts';
 import ButtonWithToolTip from '../../UI/ButtonWithToolTip';
+import { openExternal } from '../../../utils/Utils';
 
 interface EmbeddingDimensionWarningModalProps {
   open: boolean;
@@ -64,7 +65,7 @@ function EmbeddingDimensionWarningModal({
   };
 
   const handleContactTeam = () => {
-    window.open('https://github.com/Cool-Cool-Dragon/knowledge-base/issues/new', '_blank');
+    openExternal('https://github.com/Cool-Cool-Dragon/knowledge-base/issues/new');
   };
 
   return (

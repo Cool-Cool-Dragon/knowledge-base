@@ -1,12 +1,12 @@
 import ReactDOM from 'react-dom/client';
 import './index.css';
-import { BrowserRouter } from 'react-router-dom';
+import { HashRouter } from 'react-router-dom';
 import Auth0ProviderWithHistory from './components/Auth/Auth.tsx';
 import App from './App.tsx';
 import { SKIP_AUTH } from './utils/Constants.ts';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
-  <BrowserRouter>
+  <HashRouter>
     {SKIP_AUTH ? (
       <App />
     ) : (
@@ -14,5 +14,5 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <App />
       </Auth0ProviderWithHistory>
     )}
-  </BrowserRouter>
+  </HashRouter>
 );

@@ -1570,5 +1570,7 @@ async def rename_document(
 
 
 if __name__ == "__main__":
-    uvicorn.run(app,timeout_keep_alive=150)
+    port = int(os.environ.get("BACKEND_PORT", 8000))
+    host = os.environ.get("BACKEND_HOST", "127.0.0.1")
+    uvicorn.run(app, host=host, port=port, timeout_keep_alive=150)
 

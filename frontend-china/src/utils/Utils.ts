@@ -31,6 +31,16 @@ export const chatModeLables = {
 };
 export const EXPIRATION_DAYS = 3;
 
+// Open URL in system browser (works in both Tauri and browser)
+export const openExternal = async (url: string) => {
+  try {
+    const { open } = await import('@tauri-apps/plugin-shell');
+    await open(url);
+  } catch {
+    window.open(url, '_blank');
+  }
+};
+
 // Get the Url
 export const url = () => {
   let url = window.location.href.replace('5173', '8000');
