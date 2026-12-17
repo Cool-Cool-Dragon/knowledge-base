@@ -4,7 +4,8 @@ import os
 import json
 import logging
 import socket
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Optional
 import requests
 from src.entities.user_credential import Neo4jCredentials
 from transformers import AutoTokenizer, AutoModel
@@ -25,6 +26,42 @@ from pathlib import Path
 import boto3
 from langchain_community.embeddings import BedrockEmbeddings
 from langchain_core.callbacks import BaseCallbackHandler
+
+
+# --- Embedding Configuration ---
+
+@dataclass
+class EmbeddingConfig:
+    """Embedding configuration passed from frontend"""
+    provider: str        # 'sentence-transformer' | 'qwen' | 'tencent' | 'openai'
+    model: str
+    api_key: Optional[str] = None
+    base_url: Optional[str] = None
+
+
+def parse_embedding_config(embedding_config_json: str) -> Optional[EmbeddingConfig]:
+    """Parse Embedding configuration from a JSON string.
+
+    Args:
+        embedding_config_json: JSON string with keys: provider, model, api_key, base_url
+
+    Returns:
+        EmbeddingConfig instance, or None if input is empty/invalid.
+    """
+    if not embedding_config_json:
+        return None
+
+    try:
+        config = json.loads(embedding_config_json)
+        return EmbeddingConfig(
+            provider=config.get("provider"),
+            model=config.get("model"),
+            api_key=config.get("api_key"),
+            base_url=config.get("base_url"),
+        )
+    except (json.JSONDecodeError, KeyError, TypeError) as e:
+        logging.warning(f"Failed to parse embedding_config: {e}")
+        return None
 
 
 # --- Embedding Model Helpers ---
@@ -816,12 +853,30 @@ def get_remaining_token_limits(email: str, uri: str) -> dict:
             "monthly_used": None,
         }
 
-def get_user_embedding_model(email: str, uri: str) -> dict:
+def get_user_embedding_model(email: str, uri: str, config: Optional[EmbeddingConfig] = None) -> tuple:
     """
-    Retrieve the embedding provider and model for a user from the User node.
-    If not found, return default sentence-transformer values.
+    Retrieve the embedding provider and model for a user.
+
+    Priority:
+    1. config parameter (frontend-provided EmbeddingConfig)
+    2. Environment variables EMBEDDING_PROVIDER / EMBEDDING_MODEL
+    3. User node in token-tracker DB (when TRACK_USER_USAGE is enabled)
+    4. Default sentence-transformer values
+
+    Returns:
+        tuple: (embedding_provider, embedding_model, embedding_dimension, allow_embedding_change)
     """
+    allow_embedding_change = False
     try:
+        # --- Priority 1: Frontend-provided config ---
+        if config:
+            embedding_provider = config.provider
+            embedding_model = config.model
+            logging.info("Using frontend-provided embedding config: provider=%s, model=%s", embedding_provider, embedding_model)
+            _, embedding_dimension = load_embedding_model(embedding_provider, embedding_model)
+            return embedding_provider, embedding_model, embedding_dimension, allow_embedding_change
+
+        # --- Priority 2 & 3: Environment / DB lookup (existing logic) ---
         logging.info("Fetching user embedding model")
         allow_embedding_change = False
         track_user_usage = get_value_from_env("TRACK_USER_USAGE", "false", bool)
@@ -885,7 +940,7 @@ def get_user_embedding_model(email: str, uri: str) -> dict:
         return "sentence-transformer", "all-MiniLM-L6-v2", 384, allow_embedding_change
     except Exception as e:
         logging.error(f"Error in get_user_embedding_model for email {email}: {e}")
-        return "sentence-transformer", "all-MiniLM-L6-v2", 384, allow_embedding_change
+        return "sentence-transformer", "all-MiniLM-L6-v2", 384, False
 
 def change_user_embedding_model(email:str, uri:str, new_embedding_provider: str, new_embedding_model: str) -> dict:
     """
