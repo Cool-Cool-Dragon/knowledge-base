@@ -1314,13 +1314,75 @@ async def fetch_embedding_model(credentials: Neo4jCredentials = Depends(get_neo4
     finally:
         gc.collect() 
 
+@app.get("/change_embedding_model_stream")
+async def change_embedding_model_stream(
+    request: Request,
+    credentials: Neo4jCredentials = Depends(get_neo4j_credentials_from_session),
+    embedding_provider: str = "",
+    embedding_model: str = ""
+):
+    """Change the embedding model for a user with SSE progress streaming."""
+    async def generate():
+        try:
+            start_time = time.time()
+
+            # Progress callback that yields SSE events
+            def progress_callback(message: str):
+                yield f"data: {json.dumps({'type': 'progress', 'message': message})}\n\n"
+
+            # Yield initial message
+            yield f"data: {json.dumps({'type': 'start', 'message': f'正在加载模型: {embedding_model}...'})}\n\n"
+
+            # Run the embedding model change with progress callback
+            result = await asyncio.to_thread(
+                change_user_embedding_model,
+                credentials.email,
+                credentials.uri,
+                embedding_provider,
+                embedding_model,
+                progress_callback
+            )
+
+            if result.get("status") == "Failed":
+                yield f"data: {json.dumps({'type': 'error', 'message': result.get('message', 'Failed to change embedding model.')})}\n\n"
+                return
+
+            message = "Embedding model changed successfully."
+            change_index = result.get("change_index")
+            if change_index:
+                create_vector_fulltext_indexes(credentials, embedding_provider, embedding_model)
+                message += " Vector index was dropped and recreated."
+                yield f"data: {json.dumps({'type': 'progress', 'message': '正在重建向量索引...'})}\n\n"
+
+            elapsed_time = time.time() - start_time
+            json_obj = {
+                'api_name':'change_embedding_model_stream',
+                'db_url': credentials.uri,
+                'email': credentials.email,
+                'embedding_provider': embedding_provider,
+                'embedding_model': embedding_model,
+                'logging_time': formatted_time(datetime.now(timezone.utc)),
+                'elapsed_api_time':f'{elapsed_time:.2f}'
+            }
+            logger.log_struct(json_obj, "INFO")
+
+            # Yield success message
+            yield f"data: {json.dumps({'type': 'success', 'message': message, 'data': {'embedding_provider': result.get('new_embedding_provider'), 'embedding_model': result.get('new_embedding_model')}})}\n\n"
+
+        except Exception as e:
+            logging.exception("Error in change_embedding_model_stream")
+            yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
+
+    return EventSourceResponse(generate(), ping=60)
+
+
 @app.post("/change_embedding_model")
 async def change_embedding_model(
     credentials: Neo4jCredentials = Depends(get_neo4j_credentials),
     embedding_provider=Form(None),
     embedding_model=Form(None)
 ):
-    """Change the embedding model for a user."""
+    """Change the embedding model for a user (non-streaming version)."""
     try:
         start_time = time.time()
         result = await asyncio.to_thread(change_user_embedding_model, credentials.email, credentials.uri, embedding_provider, embedding_model)
@@ -1335,7 +1397,7 @@ async def change_embedding_model(
         if change_index:
             create_vector_fulltext_indexes(credentials, embedding_provider, embedding_model)
             message += " Vector index was dropped and recreated."
-            
+
         elapsed_time = time.time() - start_time
         json_obj = {
             'api_name':'change_embedding_model',

@@ -85,17 +85,21 @@ def _canonical_fastembed_model_name(model_name: str) -> str:
 class FastembedEmbeddings:
     """Lightweight ONNX-based embeddings using fastembed (no torch required)."""
 
-    def __init__(self, model_name: str):
+    def __init__(self, model_name: str, progress_callback=None):
         from fastembed import TextEmbedding
         canonical = _canonical_fastembed_model_name(model_name)
         # Try to use HuggingFace cache if available (faster, already downloaded)
         cache_dir = os.environ.get("FASTEMBED_CACHE_PATH")
         logging.info(f"Loading fastembed model: {canonical}")
+        if progress_callback:
+            progress_callback(f"正在加载模型: {canonical}")
         if cache_dir:
             self._model = TextEmbedding(model_name=canonical, cache_dir=cache_dir)
         else:
             self._model = TextEmbedding(model_name=canonical)
         self._dim = self._model.embedding_size
+        if progress_callback:
+            progress_callback(f"模型加载完成，维度: {self._dim}")
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         return [list(e) for e in self._model.embed(texts)]
@@ -108,7 +112,7 @@ class FastembedEmbeddings:
         return self._dim
 
 
-def _get_sentence_transformer_embedding(model_name: str):
+def _get_sentence_transformer_embedding(model_name: str, progress_callback=None):
     """Threadsafe singleton for FastembedEmbeddings (ONNX runtime, no torch)."""
     if model_name not in _embedding_locks:
         _embedding_locks[model_name] = Lock()
@@ -117,7 +121,7 @@ def _get_sentence_transformer_embedding(model_name: str):
     with _embedding_locks[model_name]:
         if model_name in _embedding_instances:
             return _embedding_instances[model_name]
-        _embedding_instances[model_name] = FastembedEmbeddings(model_name)
+        _embedding_instances[model_name] = FastembedEmbeddings(model_name, progress_callback=progress_callback)
         logging.info(f"Fastembed model {model_name} initialized (dim={_embedding_instances[model_name].dim}).")
         return _embedding_instances[model_name]
 
@@ -360,6 +364,7 @@ def load_embedding_model(
     embedding_model_name: str,
     api_key: Optional[str] = None,
     base_url: Optional[str] = None,
+    progress_callback=None,
 ):
     """
     Load the appropriate embedding model and return its instance and dimension.
@@ -369,6 +374,7 @@ def load_embedding_model(
         embedding_model_name (str): The specific model name.
         api_key (str, optional): API key for cloud providers. Defaults to None (uses env vars).
         base_url (str, optional): Custom API endpoint. Defaults to None.
+        progress_callback (callable, optional): Callback for progress updates.
 
     Returns:
         tuple: (embedding_instance, dimension)
@@ -437,7 +443,7 @@ def load_embedding_model(
     elif provider == "titan":
         embeddings = _get_bedrock_embeddings(model)
     elif provider == "sentence-transformer":
-        embeddings = _get_sentence_transformer_embedding(model)
+        embeddings = _get_sentence_transformer_embedding(model, progress_callback=progress_callback)
     elif provider == "qwen":
         embeddings = _get_qwen_embeddings(model, api_key=api_key, base_url=base_url)
     elif provider == "tencent":
@@ -978,7 +984,7 @@ def get_user_embedding_model(email: str, uri: str, config: Optional[EmbeddingCon
         logging.error(f"Error in get_user_embedding_model for email {email}: {e}")
         return "sentence-transformer", "all-MiniLM-L6-v2", 384, False
 
-def change_user_embedding_model(email:str, uri:str, new_embedding_provider: str, new_embedding_model: str) -> dict:
+def change_user_embedding_model(email:str, uri:str, new_embedding_provider: str, new_embedding_model: str, progress_callback=None) -> dict:
     """
     Update the User node's embedding_provider and embedding_model properties.
     If the embedding dimension changes, drop the vector index in the connected DB.
@@ -987,6 +993,7 @@ def change_user_embedding_model(email:str, uri:str, new_embedding_provider: str,
         uri (str): URI of the connected DB (not the token tracker DB)
         new_embedding_provider (str): New embedding provider
         new_embedding_model (str): New embedding model
+        progress_callback (callable, optional): Callback for progress updates.
     Returns:
         dict: with status, message and other details.
     """
@@ -1025,7 +1032,7 @@ def change_user_embedding_model(email:str, uri:str, new_embedding_provider: str,
             user_node = result[0]["u"]
             
         old_dimension = user_node.get("embedding_dimension") if user_node else 384
-        _, new_dimension = load_embedding_model(new_embedding_provider, new_embedding_model)
+        _, new_dimension = load_embedding_model(new_embedding_provider, new_embedding_model, progress_callback=progress_callback)
         if auth_required:
             update_query = """
             MATCH (u:User {email: $email})

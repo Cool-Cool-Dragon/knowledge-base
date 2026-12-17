@@ -17,7 +17,7 @@ import { showNormalToast, showErrorToast } from '../../../../utils/Toasts';
 import { OnChangeValue } from 'react-select';
 import { OptionType } from '../../../../types';
 import EmbeddingDimensionWarningModal from '../../EmbeddingDimensionWarningModal';
-import { changeEmbeddingModelAPI } from '../../../../services/ChangeEmbeddingModel';
+import { changeEmbeddingModelAPI, changeEmbeddingModelStream } from '../../../../services/ChangeEmbeddingModel';
 import { useCredentials } from '../../../../context/UserCredentials';
 import { getEmbeddingConfig, setEmbeddingConfig, setChunkConfig } from '../../../../utils/EmbeddingConfigUtils';
 
@@ -58,6 +58,7 @@ export default function AdditionalInstructionsText({
   const [dropdownKey, setDropdownKey] = useState(0);
   const [isCancelling, setIsCancelling] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
+  const [embeddingProgress, setEmbeddingProgress] = useState<string | null>(null);
   const [originalValues, setOriginalValues] = useState({
     instructions: additionalInstructions,
     chunkSize: selectedTokenChunkSize,
@@ -174,34 +175,44 @@ export default function AdditionalInstructionsText({
     }
 
     try {
-      const response = await changeEmbeddingModelAPI({
-        userCredentials,
-        embeddingProvider: value.provider,
-        embeddingModel: value.model,
-      });
+      setEmbeddingProgress('正在加载模型...');
 
-      if (response?.data?.status === 'Success') {
-        setSelectedEmbeddingModel(value);
-        setDisplayEmbeddingModel(value);
-        const apiDimension = response?.data?.data?.embedding_dimension;
-        const dimensionToStore = apiDimension || value.dimension;
-        setEmbeddingConfig({
-          provider: value.provider,
-          model: value.model,
-          dimension: dimensionToStore,
-          db_vector_dimension: dimensionToStore,
-        });
+      // Use streaming version for progress updates
+      await changeEmbeddingModelStream(
+        {
+          userCredentials,
+          embeddingProvider: value.provider,
+          embeddingModel: value.model,
+        },
+        (progress) => {
+          if (progress.type === 'progress' || progress.type === 'start') {
+            setEmbeddingProgress(progress.message);
+          } else if (progress.type === 'success') {
+            setEmbeddingProgress(null);
+            setSelectedEmbeddingModel(value);
+            setDisplayEmbeddingModel(value);
+            const apiDimension = progress.data?.embedding_dimension;
+            const dimensionToStore = apiDimension || value.dimension;
+            setEmbeddingConfig({
+              provider: value.provider,
+              model: value.model,
+              dimension: dimensionToStore,
+              db_vector_dimension: dimensionToStore,
+            });
 
-        const displayLabel = `${value.provider.charAt(0).toUpperCase() + value.provider.slice(1)} ${value.model}`;
-        showNormalToast(
-          response.data.message || `嵌入模型已设置为 ${displayLabel}（维度：${dimensionToStore}）`
-        );
-      } else {
-        const errorMsg = response?.data?.message || '更改嵌入模型失败';
-        showErrorToast(errorMsg);
-      }
+            const displayLabel = `${value.provider.charAt(0).toUpperCase() + value.provider.slice(1)} ${value.model}`;
+            showNormalToast(
+              progress.message || `嵌入模型已设置为 ${displayLabel}（维度：${dimensionToStore}）`
+            );
+          } else if (progress.type === 'error') {
+            setEmbeddingProgress(null);
+            showErrorToast(progress.message || '更改嵌入模型失败');
+          }
+        }
+      );
     } catch (error) {
       console.error('Error changing embedding model:', error);
+      setEmbeddingProgress(null);
       showErrorToast('更改嵌入模型失败，请重试。');
     }
   };
@@ -491,6 +502,14 @@ export default function AdditionalInstructionsText({
                 : '选择用于向量索引和相似度搜索的嵌入模型'
             }
           />
+          {embeddingProgress && (
+            <div className='mt-3 p-3 bg-blue-50 border border-blue-200 rounded'>
+              <div className='flex items-center gap-2'>
+                <div className='animate-spin'>⏳</div>
+                <span className='text-sm text-blue-800'>{embeddingProgress}</span>
+              </div>
+            </div>
+          )}
           <Select
             label='每分块 Token 数'
             size='medium'
