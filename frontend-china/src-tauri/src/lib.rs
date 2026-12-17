@@ -20,7 +20,12 @@ pub fn run() {
         )?;
       }
 
+      // Get the resource directory where _internal is bundled
+      let resource_dir = app.path().resource_dir()
+        .expect("failed to get resource directory");
+
       // Start backend process
+      // Note: sidecar automatically runs from resource_dir, so .env in _internal/ will be found
       let backend = app.shell()
         .sidecar("coolkb-backend")
         .expect("failed to create sidecar command")
