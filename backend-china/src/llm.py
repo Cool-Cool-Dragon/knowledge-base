@@ -1,4 +1,5 @@
 import logging
+from dataclasses import dataclass
 from langchain_core.documents import Document
 from langchain_openai import ChatOpenAI
 from langchain_groq import ChatGroq
@@ -10,6 +11,15 @@ from src.shared.llm_graph_builder_exception import LLMGraphBuilderException
 import re
 from langchain_core.callbacks.manager import CallbackManager
 from src.shared.common_fn import UniversalTokenUsageHandler,get_value_from_env
+
+
+@dataclass
+class LLMConfig:
+    """LLM configuration passed from frontend"""
+    model: str           # 实际模型名，如 "qwen-max"
+    base_url: str        # API 端点
+    api_key: str         # API 密钥
+    max_tokens: int = 8192
 
 def _parse_max_tokens(env_value: str, default: int = 8192) -> int:
     """Parse optional max_tokens from env value. Format: '...,max_tokens'. Returns int."""
@@ -23,79 +33,53 @@ def _parse_max_tokens(env_value: str, default: int = 8192) -> int:
     return default
 
 
-def get_llm(model: str):
-    """Retrieve the specified language model based on the model name."""
-    model = model.upper().replace('.', '_').strip()
-    env_key = f"LLM_MODEL_CONFIG_{model}"
-    env_value = get_value_from_env(env_key)
+def get_llm(model: str = None, llm_config: LLMConfig = None):
+    """
+    获取 LLM 实例
 
-    if not env_value:
-        err = f"Environment variable '{env_key}' is not defined as per format or missing"
-        logging.error(err)
-        raise Exception(err)
+    优先级：
+    1. llm_config 参数（前端传入）
+    2. 环境变量 LLM_MODEL_CONFIG_{model}（向后兼容）
+    """
+    if llm_config:
+        config = llm_config
+    elif model:
+        env_key = f"LLM_MODEL_CONFIG_{model.upper().replace('.', '_').strip()}"
+        env_value = get_value_from_env(env_key)
+        if not env_value:
+            err = f"Environment variable '{env_key}' is not defined as per format or missing"
+            logging.error(err)
+            raise Exception(err)
+        parts = [p.strip() for p in env_value.split(",")]
+        config = LLMConfig(
+            model=parts[0],
+            base_url=parts[1],
+            api_key=parts[2],
+            max_tokens=_parse_max_tokens(env_value)
+        )
+    else:
+        raise Exception("Either llm_config or model must be provided")
 
-    logging.info("Model: {}".format(env_key))
+    logging.info("Model: {}".format(config.model))
     callback_handler = UniversalTokenUsageHandler()
     callback_manager = CallbackManager([callback_handler])
-    max_tokens = _parse_max_tokens(env_value)
+
     try:
-        if "QWEN" in model:
-            # Alibaba DashScope (通义千问) - OpenAI-compatible API
-            parts = [p.strip() for p in env_value.split(",")]
-            model_name, api_endpoint, api_key = parts[0], parts[1], parts[2]
-            llm = ChatOpenAI(
-                api_key=api_key,
-                base_url=api_endpoint,
-                model=model_name,
-                temperature=0,
-                max_tokens=max_tokens,
-                callbacks=callback_manager,
-            )
-
-        elif "DEEPSEEK" in model:
-            # DeepSeek - OpenAI-compatible API
-            parts = [p.strip() for p in env_value.split(",")]
-            model_name, api_endpoint, api_key = parts[0], parts[1], parts[2]
-            llm = ChatOpenAI(
-                api_key=api_key,
-                base_url=api_endpoint,
-                model=model_name,
-                temperature=0,
-                max_tokens=max_tokens,
-                callbacks=callback_manager,
-            )
-
-        elif "SPARK" in model:
-            # iFlyTek Spark (讯飞星火) - OpenAI-compatible API
-            parts = [p.strip() for p in env_value.split(",")]
-            model_name, api_endpoint, api_key = parts[0], parts[1], parts[2]
-            llm = ChatOpenAI(
-                api_key=api_key,
-                base_url=api_endpoint,
-                model=model_name,
-                temperature=0,
-                max_tokens=max_tokens,
-                callbacks=callback_manager,
-            )
-
-        else:
-            # 通用 OpenAI-兼容 API 兜底
-            parts = [p.strip() for p in env_value.split(",")]
-            model_name, api_endpoint, api_key = parts[0], parts[1], parts[2]
-            llm = ChatOpenAI(
-                api_key=api_key,
-                base_url=api_endpoint,
-                model=model_name,
-                temperature=0,
-                max_tokens=max_tokens,
-                callbacks=callback_manager,
-            )
+        llm = ChatOpenAI(
+            api_key=config.api_key,
+            base_url=config.base_url,
+            model=config.model,
+            temperature=0,
+            max_tokens=config.max_tokens,
+            callbacks=callback_manager,
+        )
     except Exception as e:
-        err = f"Error while creating LLM '{model}': {str(e)}"
+        err = f"Error while creating LLM '{config.model}': {str(e)}"
         logging.error(err)
         raise Exception(err)
-    logging.info(f"Model created - Model Version: {model_name or ''}")
-    return llm, model_name or "", callback_handler
+
+    logging.info(f"Model created - Model Version: {config.model}")
+    return llm, config.model, callback_handler
 
 def get_llm_model_name(llm):
     """Extract name of llm model from llm object"""
