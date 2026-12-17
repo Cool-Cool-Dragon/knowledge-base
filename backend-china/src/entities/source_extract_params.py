@@ -27,6 +27,7 @@ class SourceScanExtractParams(BaseModel):
     embedding_model: Optional[str] = Field(None, description="Embedding model")
     crawl_depth: Optional[int] = Field(None, description="Crawl depth (0=single page, 1-3=recursive crawl)")
     max_pages: Optional[int] = Field(None, description="Maximum pages to crawl (default 50)")
+    llm_config_json: Optional[str] = Field(None, description="LLM configuration JSON from frontend")
 
 def get_source_scan_extract_params(
     source_url: Optional[str] = Form(None),
@@ -53,6 +54,7 @@ def get_source_scan_extract_params(
     embedding_model: Optional[str] = Form(None),
     crawl_depth: Optional[int] = Form(None),
     max_pages: Optional[int] = Form(None),
+    llm_config_json: Optional[str] = Form(None),
 ) -> SourceScanExtractParams:
     return SourceScanExtractParams(
         source_url=source_url,
@@ -78,5 +80,6 @@ def get_source_scan_extract_params(
         embedding_provider=embedding_provider,
         embedding_model=embedding_model,
         crawl_depth=crawl_depth,
-        max_pages=max_pages
+        max_pages=max_pages,
+        llm_config_json=llm_config_json
     )

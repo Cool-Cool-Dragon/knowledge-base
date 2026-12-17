@@ -21,7 +21,7 @@ from src.document_sources.web_pages import get_documents_from_web_page
 from src.entities.source_node import sourceNode
 from src.graph_query import get_graphDB_driver
 from src.graphDB_dataAccess import graphDBdataAccess
-from src.llm import get_graph_from_llm
+from src.llm import get_graph_from_llm, parse_llm_config
 from src.make_relationships import (
     create_chunk_embeddings, create_chunk_vector_index, create_relation_between_chunks,
     execute_graph_query, merge_relationship_between_chunk_and_entites
@@ -280,7 +280,7 @@ async def processing_source(credentials, params, pages, merged_file_path=None, i
           break
         else:
           processing_chunks_start_time = time.time()
-          node_count,rel_count,latency_processed_chunk,token_usage = await processing_chunks(selected_chunks,graph,credentials,params.file_name,params.model,params.allowedNodes,params.allowedRelationship,params.chunks_to_combine,node_count, rel_count, params.additional_instructions, params.embedding_provider, params.embedding_model)
+          node_count,rel_count,latency_processed_chunk,token_usage = await processing_chunks(selected_chunks,graph,credentials,params.file_name,params.model,params.allowedNodes,params.allowedRelationship,params.chunks_to_combine,node_count, rel_count, params.additional_instructions, params.embedding_provider, params.embedding_model, llm_config=parse_llm_config(params.llm_config_json) if params.llm_config_json else None)
           logging.info("Token used in processing chunks: %s", token_usage)
           tokens_per_file += token_usage
           logging.info("Total token used per file: %s", tokens_per_file)
@@ -377,7 +377,7 @@ async def processing_source(credentials, params, pages, merged_file_path=None, i
     logging.error(error_message)
     raise LLMGraphBuilderException(error_message)
 
-async def processing_chunks(chunkId_chunkDoc_list,graph,credentials,file_name,model,allowedNodes,allowedRelationship, chunks_to_combine, node_count, rel_count, additional_instructions, embedding_provider, embedding_model):
+async def processing_chunks(chunkId_chunkDoc_list,graph,credentials,file_name,model,allowedNodes,allowedRelationship, chunks_to_combine, node_count, rel_count, additional_instructions, embedding_provider, embedding_model, llm_config=None):
   #create vector index and update chunk node with embedding
   latency_processing_chunk = {}
   if graph is not None:
@@ -395,7 +395,7 @@ async def processing_chunks(chunkId_chunkDoc_list,graph,credentials,file_name,mo
   logging.info("Get graph document list from models")
   
   start_entity_extraction = time.time()
-  graph_documents, token_usage =  await get_graph_from_llm(model, chunkId_chunkDoc_list, allowedNodes, allowedRelationship, chunks_to_combine, additional_instructions)
+  graph_documents, token_usage =  await get_graph_from_llm(model, chunkId_chunkDoc_list, allowedNodes, allowedRelationship, chunks_to_combine, additional_instructions, llm_config=llm_config)
   end_entity_extraction = time.time()
   elapsed_entity_extraction = end_entity_extraction - start_entity_extraction
   logging.info(f'Time taken to extract enitities from LLM Graph Builder: {elapsed_entity_extraction:.2f} seconds')
@@ -486,16 +486,32 @@ def get_chunkId_chunkDoc_list(graph, file_name, pages, token_chunk_size, chunk_o
         logging.info(f"Retry : start_from_beginning with chunks {len(chunkId_chunkDoc_list)}")    
         return len(chunks), chunkId_chunkDoc_list
   
-def get_source_list_from_graph(credentials):
-  
+def get_source_list_from_graph(credentials, skip: int = 0, limit: int = 100, sort_by: str = "updatedAt", sort_order: str = "desc", search: str = None, status_filter: str = None, tag_filter: str = None):
+  """
+  获取文档列表（支持分页、排序、筛选）
+  Args:
+      credentials: Neo4j 连接凭证
+      skip: 跳过的记录数
+      limit: 返回的记录数
+      sort_by: 排序字段
+      sort_order: 排序方向
+      search: 文件名搜索
+      status_filter: 状态筛选
+      tag_filter: 标签筛选
+  Returns:
+      (文档列表, 总数)
+  """
   logging.info("Get existing files list from graph")
   graph = Neo4jGraph(url=normalize_neo4j_uri(credentials.uri), database=credentials.database, username=credentials.userName, password=credentials.password)
   graph_DB_dataAccess = graphDBdataAccess(graph)
-  result = graph_DB_dataAccess.get_source_list()
+  result, total = graph_DB_dataAccess.get_source_list(
+      skip=skip, limit=limit, sort_by=sort_by, sort_order=sort_order,
+      search=search, status_filter=status_filter, tag_filter=tag_filter
+  )
   if not graph._driver._closed:
       logging.info("closing connection for sources_list api")
       graph._driver.close()
-  return result
+  return result, total
 
 def update_graph(graph, embedding_provider, embedding_model):
   """

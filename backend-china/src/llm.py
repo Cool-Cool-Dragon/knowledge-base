@@ -268,9 +268,9 @@ async def get_graph_document_list(
 
     return graph_document_list, token_usage
 
-async def get_graph_from_llm(model, chunkId_chunkDoc_list, allowedNodes, allowedRelationship, chunks_to_combine, additional_instructions=None):
+async def get_graph_from_llm(model, chunkId_chunkDoc_list, allowedNodes, allowedRelationship, chunks_to_combine, additional_instructions=None, llm_config: LLMConfig = None):
    try:
-       llm, model_name,callback_handler = get_llm(model)
+       llm, model_name,callback_handler = get_llm(model, llm_config=llm_config)
        logging.info(f"Using model: {model_name}")
 
        if chunks_to_combine is None or chunks_to_combine < 1:
