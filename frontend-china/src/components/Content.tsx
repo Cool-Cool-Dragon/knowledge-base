@@ -12,6 +12,7 @@ import {
 } from '@neo4j-ndl/react';
 import { useCredentials } from '../context/UserCredentials';
 import { useFileContext } from '../context/UsersFiles';
+import { useLLMConfig } from '../context/LLMConfigContext';
 import { extractAPI } from '../utils/FileAPI';
 import { BannerAlertProps, ContentProps, CustomFile, OptionType, chunkdata, FileTableHandle } from '../types';
 import deleteAPI from '../services/DeleteFiles';
@@ -97,6 +98,7 @@ const Content: React.FC<ContentProps> = ({
   const { colorMode } = useContext(ThemeWrapperContext);
   const { isAuthenticated } = useAuth0();
   const { setIsOpen } = useSpotlightContext();
+  const { configs: userLLMConfigs } = useLLMConfig();
   const [alertStateForRetry, setAlertStateForRetry] = useState<BannerAlertProps>({
     showAlert: false,
     alertType: 'neutral',
@@ -628,7 +630,7 @@ const Content: React.FC<ContentProps> = ({
         id: 2,
         modes: {
           'graph+vector+fulltext': {
-            message: ' 欢迎使用 Neo4j 知识图谱聊天。您可以询问与已完全处理的文档相关的问题。',
+            message: '欢迎使用酷库知识图谱聊天。您可以询问与已完全处理的文档相关的问题。',
           },
         },
         user: 'chatbot',
@@ -1011,7 +1013,10 @@ const Content: React.FC<ContentProps> = ({
           <div>
             <DropdownComponent
               onSelect={handleDropdownChange}
-              options={llms ?? ['']}
+              options={userLLMConfigs.length > 0
+                ? Array.from(new Set([...llms, ...userLLMConfigs.map(c => c.model)]))
+                : (llms ?? [''])
+              }
               placeholder='选择 LLM 模型'
               defaultValue={model}
               view='ContentView'

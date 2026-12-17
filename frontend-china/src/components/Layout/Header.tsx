@@ -7,6 +7,7 @@ import {
   TrashIconOutline,
   ArrowLeftIconOutline,
   ArrowDownTrayIconOutline,
+  Cog6ToothIconOutline,
 } from '@neo4j-ndl/react/icons';
 import { Button, SpotlightTarget, TextLink, useSpotlightContext } from '@neo4j-ndl/react';
 import { useCallback, useContext, useEffect, useRef, useState, useMemo } from 'react';
@@ -167,6 +168,16 @@ const Header: React.FC<HeaderProp> = ({ chatOnly, deleteOnClick, setOpenConnecti
                   >
                     <ArrowTopRightOnSquareIconOutline />
                   </IconButtonWithToolTip>
+                  <IconButtonWithToolTip
+                    label='设置'
+                    text='模型设置'
+                    clean
+                    size='large'
+                    onClick={() => navigate('/settings')}
+                    placement='left'
+                  >
+                    <Cog6ToothIconOutline />
+                  </IconButtonWithToolTip>
                   {!SKIP_AUTH && <Profile />}
                   {pathname === '/readonly' &&
                     !isAuthenticated &&
@@ -262,7 +273,7 @@ const Header: React.FC<HeaderProp> = ({ chatOnly, deleteOnClick, setOpenConnecti
                       downloadClickHandler(
                         { conversation: messages },
                         downloadLinkRef,
-                        'graph-builder-conversation.json'
+                        'cool-kb-conversation.json'
                       )
                     }
                     disabled={!connectionStatus || messages.length === 1 || getIsLoading(messages)}

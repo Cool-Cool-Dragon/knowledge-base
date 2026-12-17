@@ -23,6 +23,7 @@ import EntitiesInfo from './EntitiesInfo';
 import SourcesInfo from './SourcesInfo';
 import CommunitiesInfo from './CommunitiesInfo';
 import { chatModeReadableLables, llms } from '../../utils/Constants';
+import { useLLMConfig } from '../../context/LLMConfigContext';
 import { Relationship } from '@neo4j-nvl/base';
 import MetricsTab from './MetricsTab';
 import { Stack, TextField } from '@mui/material';
@@ -71,6 +72,11 @@ const ChatInfoModal: React.FC<chatInfoMessage> = ({
   toggleMetricsLoading,
 }) => {
   const { breakpoints } = tokens;
+  const { configs: userLLMConfigs } = useLLMConfig();
+  const supportedLlmModels = useMemo(
+    () => Array.from(new Set([...llms, ...userLLMConfigs.map(c => c.model)])),
+    [userLLMConfigs]
+  );
   const isWithAdditionalMetrics = useMemo(
     () => multiModelMetrics.some((m) => m.mode === 'semantic_score' || m.mode === 'rouge'),
     [multiModelMetrics]
@@ -273,7 +279,7 @@ const ChatInfoModal: React.FC<chatInfoMessage> = ({
           src={Neo4jRetrievalLogo}
           style={{ width: isTablet ? 80 : 95, height: isTablet ? 80 : 95, marginRight: 10 }}
           loading='lazy'
-          alt='Retrieval-logo'
+          alt='酷库'
         />
         <div className='flex! flex-col'>
           <Typography variant='h2'>检索信息</Typography>
@@ -333,16 +339,16 @@ const ChatInfoModal: React.FC<chatInfoMessage> = ({
         <Tabs.TabPanel tabId={8} value={activeTab}>
           <Stack spacing={2}>
             <Stack spacing={2}>
-              {!llms.includes(metricmodel) && (
+              {!supportedLlmModels.includes(metricmodel) && (
                 <Banner
                   type='warning'
                   title='不支持的 LLM 模型，请选择其他模型'
                   description={
                     <Typography variant='body-medium'>
                       当前 ragas 评估仅支持以下模型：{' '}
-                      {llms.map((s, idx) => (
+                      {supportedLlmModels.map((s, idx) => (
                         <span className='font-bold' key={s}>
-                          {capitalizeWithUnderscore(s) + (idx != llms.length - 1 ? ',' : '')}
+                          {capitalizeWithUnderscore(s) + (idx != supportedLlmModels.length - 1 ? ',' : '')}
                         </span>
                       ))}
                       .

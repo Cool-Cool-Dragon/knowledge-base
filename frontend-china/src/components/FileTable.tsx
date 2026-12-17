@@ -65,6 +65,7 @@ import { XMarkIconOutline } from '@neo4j-ndl/react/icons';
 import cancelAPI from '../services/CancelAPI';
 import { IconButtonWithToolTip } from './UI/IconButtonToolTip';
 import { batchSize, largeFileSize, llms, processTimeUnit } from '../utils/Constants';
+import { useLLMConfig } from '../context/LLMConfigContext';
 import { showErrorToast, showNormalToast } from '../utils/Toasts';
 import { ThemeWrapperContext } from '../context/ThemeWrapper';
 import BreakDownPopOver from './BreakDownPopOver';
@@ -91,6 +92,7 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
   const { filesData, setFilesData, model, rowSelection, setRowSelection, setSelectedRows, setProcessedCount, queue } =
     useFileContext();
   const { userCredentials, isReadOnlyUser } = useCredentials();
+  const { configs: userLLMConfigs } = useLLMConfig();
   const columnHelper = createColumnHelper<CustomFile>();
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -106,8 +108,23 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
   const [editingTagRect, setEditingTagRect] = useState<DOMRect | null>(null);
   const [editingFileName, setEditingFileName] = useState<string | null>(null);
   const [editingFileNameValue, setEditingFileNameValue] = useState<string>('');
+  // 服务器端分页和排序状态
+  const [serverPagination, setServerPagination] = useState({ skip: 0, limit: 10 });
+  const serverSorting = useRef({ sort_by: 'updatedAt', sort_order: 'desc' as 'asc' | 'desc' }).current;
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [debouncedSearch, setDebouncedSearch] = useState<string>('');
+  const [totalCount, setTotalCount] = useState<number>(0);
   const skipPageResetRef = useRef<boolean>(false);
   const refreshFileDataRef = useRef<() => Promise<void>>(async () => {});
+
+  // 搜索防抖
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+      setServerPagination((prev) => ({ ...prev, skip: 0 }));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
   const [_, copy] = useCopyToClipboard();
   const { colorMode } = useContext(ThemeWrapperContext);
   const [copyRow, setCopyRow] = useState<boolean>(false);
@@ -626,7 +643,7 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
                   skipPageResetRef.current = true;
                 },
               },
-              ...llms.map((m) => {
+              ...Array.from(new Set([...llms, ...userLLMConfigs.map(c => c.model)])).map((m) => {
                 return {
                   title: (
                     <span className={`${m === llmtypeFilter ? 'n-bg-palette-primary-bg-selected' : ''} p-2`}>{m}</span>
@@ -780,10 +797,6 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     onColumnFiltersChange: setColumnFilters,
-    state: {
-      columnFilters,
-      rowSelection,
-    },
     onRowSelectionChange: setRowSelection,
     filterFns: {
       statusFilter: (row, columnId, filterValue) => {
@@ -820,12 +833,28 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
       },
     },
     enableGlobalFilter: false,
-    autoResetPageIndex: skipPageResetRef.current,
+    autoResetPageIndex: false,
     enableRowSelection: true,
     enableMultiRowSelection: true,
     getRowId: (row) => row.id,
     enableSorting: true,
     getSortedRowModel: getSortedRowModel(),
+    // 服务器端分页 - 手动控制分页状态
+    manualPagination: true,
+    pageCount: Math.ceil(totalCount / serverPagination.limit),
+    onPaginationChange: (updater) => {
+      if (typeof updater === 'function') {
+        const newState = updater({ pageIndex: 0, pageSize: serverPagination.limit });
+        setServerPagination({ skip: newState.pageIndex * newState.pageSize, limit: newState.pageSize });
+      } else {
+        setServerPagination({ skip: updater.pageIndex * updater.pageSize, limit: updater.pageSize });
+      }
+    },
+    state: {
+      columnFilters,
+      rowSelection,
+      pagination: { pageIndex: Math.floor(serverPagination.skip / serverPagination.limit), pageSize: serverPagination.limit },
+    },
   });
 
   useEffect(() => {
@@ -859,7 +888,15 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
           setIsLoading(false);
           return;
         }
-        const res = await getSourceNodes(userCredentials);
+        const res = await getSourceNodes(userCredentials, {
+          skip: serverPagination.skip,
+          limit: serverPagination.limit,
+          sort_by: serverSorting.sort_by,
+          sort_order: serverSorting.sort_order,
+          search: debouncedSearch || undefined,
+          status_filter: statusFilter && statusFilter !== 'All' ? statusFilter : undefined,
+          tag_filter: tagFilter && tagFilter !== 'All' ? tagFilter : undefined,
+        });
         getTokenLimits(userCredentials).catch((error) => {
           console.error('Failed to refresh token limits:', error);
         });
@@ -874,6 +911,8 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
         }, {});
         setRowSelection(stringified);
         if (res.data.status !== 'Failed') {
+          // 更新总数
+          setTotalCount(res.data.total ?? 0);
           const prefiles: CustomFile[] = [];
           if (res.data.data.length) {
             res.data.data.forEach((item) => {
@@ -961,7 +1000,7 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
     } else {
       setFilesData([]);
     }
-  }, [connectionStatus, userCredentials]);
+  }, [connectionStatus, userCredentials, serverPagination.skip, serverPagination.limit, debouncedSearch, statusFilter, tagFilter]);
 
   useEffect(() => {
     const loadTags = async () => {
@@ -1004,19 +1043,33 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
       return;
     }
     try {
-      const res = await getSourceNodes(userCredentials);
+      const res = await getSourceNodes(userCredentials, {
+        skip: serverPagination.skip,
+        limit: serverPagination.limit,
+        sort_by: serverSorting.sort_by,
+        sort_order: serverSorting.sort_order,
+        search: debouncedSearch || undefined,
+        status_filter: statusFilter && statusFilter !== 'All' ? statusFilter : undefined,
+        tag_filter: tagFilter && tagFilter !== 'All' ? tagFilter : undefined,
+      });
       getTokenLimits(userCredentials).catch((error) => {
         console.error('Failed to refresh token limits:', error);
       });
       if (res.data && res.data.status !== 'Failed' && res.data.data.length) {
-        const updatedFiles = res.data.data
+        // 更新总数
+        setTotalCount(res.data.total ?? 0);
+        // 重新构建文件列表（支持重命名后的更新）
+        const updatedFiles: CustomFile[] = res.data.data
+          .filter((item: SourceNode) => item.fileName != undefined && item.fileName.length)
           .map((item: SourceNode) => {
             const existingFile = filesData.find((f) => f.name === item.fileName);
+            const isInQueue = queue.items.some((f) => f.name === item.fileName);
+
             if (existingFile) {
-              // Check if file is in queue
-              const isInQueue = queue.items.some((f) => f.name === item.fileName);
+              // 更新现有文件
               return {
                 ...existingFile,
+                name: item.fileName,
                 status: isInQueue ? 'Waiting' : getFileSourceStatus(item),
                 nodesCount: item?.nodeCount ?? existingFile.nodesCount,
                 relationshipsCount: item?.relationshipCount ?? existingFile.relationshipsCount,
@@ -1025,11 +1078,47 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
                 tags: item.tags ?? existingFile.tags ?? [],
               };
             }
-            return existingFile;
-          })
-          .filter(Boolean);
+            // 新文件（可能是重命名后的）
+            return {
+              name: item?.fileName,
+              size: item?.fileSize ?? 0,
+              type: item?.fileType?.includes('.')
+                ? (item?.fileType?.substring(1)?.toUpperCase() ?? 'None')
+                : (item?.fileType?.toUpperCase() ?? 'None'),
+              nodesCount: item?.nodeCount ?? 0,
+              processingTotalTime: item?.processingTime ?? 'None',
+              relationshipsCount: item?.relationshipCount ?? 0,
+              status: isInQueue ? 'Waiting' : getFileSourceStatus(item),
+              model: item?.model ?? model,
+              id: uuidv4(),
+              sourceUrl: item?.url != 'None' && item?.url != '' ? item.url : '',
+              fileSource: item?.fileSource ?? 'None',
+              errorMessage: item?.errorMessage,
+              uploadProgress: item?.uploadprogress ?? 0,
+              language: item?.language ?? '',
+              processingProgress:
+                item?.processed_chunk != undefined &&
+                item?.total_chunks != undefined &&
+                !isNaN(Math.floor((item?.processed_chunk / item?.total_chunks) * 100))
+                  ? Math.floor((item?.processed_chunk / item?.total_chunks) * 100)
+                  : undefined,
+              accessToken: item?.accessToken ?? '',
+              retryOption: item.retry_condition ?? '',
+              retryOptionStatus: false,
+              chunkNodeCount: item.chunkNodeCount ?? 0,
+              chunkRelCount: item.chunkRelCount ?? 0,
+              entityNodeCount: item.entityNodeCount ?? 0,
+              entityEntityRelCount: item.entityEntityRelCount ?? 0,
+              communityNodeCount: item.communityNodeCount ?? 0,
+              communityRelCount: item.communityRelCount ?? 0,
+              createdAt: item.createdAt != undefined ? getParsedDate(item?.createdAt) : undefined,
+              token_usage: item.token_usage ?? 0,
+              embedding_model: item.embedding_model ?? '',
+              tags: item.tags ?? [],
+            };
+          });
 
-        setFilesData(updatedFiles as CustomFile[]);
+        setFilesData(updatedFiles);
         setRowSelection((prev) => {
           const updated = { ...prev };
           updatedFiles.forEach((file) => {
@@ -1043,7 +1132,7 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
     } catch (error) {
       console.error('Refresh failed:', error);
     }
-  }, [userCredentials, filesData, queue, setFilesData, setRowSelection]);
+  }, [userCredentials, filesData, queue, setFilesData, setRowSelection, model, serverPagination.skip, serverPagination.limit, debouncedSearch, statusFilter, tagFilter]);
 
   useEffect(() => {
     refreshFileDataRef.current = refreshFileData;
@@ -1296,13 +1385,25 @@ const FileTable: ForwardRefRenderFunction<ChildRef, FileTableProps> = (props, re
                   const queueSize = queue.size();
                   return (
                     <DataGridComponents.TableResults>
-                      <Flex flexDirection='row' gap='4' alignItems='center'>
-                        <Flex flexDirection='row' gap='0' alignItems='center'>
-                          <span>
-                            <InformationCircleIconOutline className='n-size-token-6' />
-                          </span>
-                          {`由于资源限制，大文件最多可能仅处理 10K 字符。`}
+                      <Flex flexDirection='row' gap='4' alignItems='center' flexWrap='wrap'>
+                        {/* 搜索框 */}
+                        <Flex flexDirection='row' gap='2' alignItems='center'>
+                          <input
+                            type='text'
+                            value={searchQuery}
+                            onChange={(e) => {
+                              setSearchQuery(e.target.value);
+                            }}
+                            placeholder='搜索文件名...'
+                            className='px-2 py-1 text-sm border border-palette-neutral-border rounded bg-palette-neutral-bg-default focus:outline-none focus:border-palette-primary-border w-[180px]'
+                          />
                         </Flex>
+
+                        {/* 总数显示 */}
+                        <Typography variant='body-small' className='text-palette-neutral-fg-weak'>
+                          共 {totalCount} 个文件
+                        </Typography>
+
                         {queueSize > 0 && (
                           <Flex
                             flexDirection='row'
