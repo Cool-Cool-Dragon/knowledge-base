@@ -3,7 +3,6 @@ import {
   Dialog,
   Button,
   TextInput,
-  Select,
   Typography,
 } from '@neo4j-ndl/react';
 import { ArrowLeftIconOutline } from '@neo4j-ndl/react/icons';
@@ -66,7 +65,7 @@ export function LLMConfigWizard({ isOpen, onClose }: LLMConfigWizardProps) {
     !!formData.name && !!formData.baseUrl && !!formData.model && !!formData.apiKey;
 
   return (
-    <Dialog isOpen={isOpen} onClose={handleClose} size='medium'>
+    <Dialog isOpen={isOpen} onClose={handleClose} size='small'>
       <Dialog.Header>
         <div className='flex items-center gap-2'>
           {step === 2 && (
@@ -136,29 +135,15 @@ export function LLMConfigWizard({ isOpen, onClose }: LLMConfigWizardProps) {
               }}
             />
 
-            {provider && provider.recommendedModels.length > 0 ? (
-              <Select
-                type='select'
-                label='模型名称'
-                isFluid
-                selectProps={{
-                  onChange: (newValue) =>
-                    newValue && setFormData((prev) => ({ ...prev, model: newValue.value })),
-                  options: provider.recommendedModels.map((m) => ({ label: m, value: m })),
-                  value: { label: formData.model, value: formData.model },
-                }}
-              />
-            ) : (
-              <TextInput
-                label='模型名称'
-                value={formData.model}
-                onChange={(e) => setFormData({ ...formData, model: e.target.value })}
-                isFluid
-                htmlAttributes={{
-                  placeholder: 'model-name',
-                }}
-              />
-            )}
+            <TextInput
+              label='模型名称'
+              value={formData.model}
+              onChange={(e) => setFormData({ ...formData, model: e.target.value })}
+              isFluid
+              htmlAttributes={{
+                placeholder: provider?.recommendedModels[0] || 'model-name',
+              }}
+            />
 
             <TextInput
               label='API Key'

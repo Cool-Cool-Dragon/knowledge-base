@@ -295,6 +295,14 @@ const PageLayout: React.FC = () => {
         setShowDisconnectButton(isModalOpen);
         localStorage.setItem('disconnectButtonState', isModalOpen ? 'true' : 'false');
       };
+
+      // 用户主动断开后，刷新不再自动用 env 连接
+      if (localStorage.getItem('userDisconnected') === 'true') {
+        setConnectionStatus(false);
+        handleDisconnectButtonState(true);
+        return;
+      }
+
       try {
         const backendApiResponse = await envConnectionAPI();
         const connectionData = backendApiResponse.data;
@@ -411,7 +419,7 @@ const PageLayout: React.FC = () => {
             modes: {
               'graph+vector+fulltext': {
                 message:
-                  '欢迎使用 Neo4j 知识图谱聊天。您可以询问与已完全处理的文档相关的问题。',
+                  '欢迎使用酷库知识图谱聊天。您可以询问与已完全处理的文档相关的问题。',
               },
             },
             user: 'chatbot',

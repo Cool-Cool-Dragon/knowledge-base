@@ -1,5 +1,5 @@
 import { createContext, useState, useContext, FC } from 'react';
-import { MessagesContextProviderProps, Messages, MessageContextType } from '../types';
+import { MessagesContextProviderProps, Messages, MessageContextType, EntityContext } from '../types';
 import { getDefaultMessage } from '../utils/Constants';
 
 const MessageContext = createContext<MessageContextType | undefined>(undefined);
@@ -8,6 +8,7 @@ const MessageContextWrapper: FC<MessagesContextProviderProps> = ({ children }) =
   const [messages, setMessages] = useState<Messages[] | []>(getDefaultMessage);
   const [clearHistoryData, setClearHistoryData] = useState<boolean>(false);
   const [isDeleteChatLoading, setIsDeleteChatLoading] = useState(false);
+  const [pendingEntityContext, setPendingEntityContext] = useState<EntityContext | null>(null);
 
   const value: MessageContextType = {
     messages,
@@ -16,6 +17,8 @@ const MessageContextWrapper: FC<MessagesContextProviderProps> = ({ children }) =
     setClearHistoryData,
     isDeleteChatLoading,
     setIsDeleteChatLoading,
+    pendingEntityContext,
+    setPendingEntityContext,
   };
   return <MessageContext.Provider value={value}>{children}</MessageContext.Provider>;
 };

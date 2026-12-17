@@ -242,9 +242,9 @@ RETURN
 
 ## CHAT SETUP
 CHAT_MAX_TOKENS = 50000
-CHAT_SEARCH_KWARG_SCORE_THRESHOLD = 0.6
+CHAT_SEARCH_KWARG_SCORE_THRESHOLD = 0.75
 CHAT_DOC_SPLIT_SIZE = 3000
-CHAT_EMBEDDING_FILTER_SCORE_THRESHOLD = 0.10
+CHAT_EMBEDDING_FILTER_SCORE_THRESHOLD = 0.20
 
 DEFAULT_DOCUMENT_LIMIT = 4
 
@@ -309,7 +309,7 @@ Note: This system does not generate answers based solely on internal knowledge. 
 QUESTION_TRANSFORM_TEMPLATE = "Given the below conversation, generate a search query to look up in order to get information relevant to the conversation. Only respond with the query, nothing else." 
 
 ## CHAT QUERIES
-VECTOR_SEARCH_TOP_K = 9
+VECTOR_SEARCH_TOP_K = 5
 
 VECTOR_SEARCH_QUERY = """
 WITH node AS chunk, score

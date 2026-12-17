@@ -23,6 +23,7 @@ import { HeaderProp } from '../../types';
 import { downloadClickHandler, getIsLoading } from '../../utils/Utils';
 import Profile from '../User/Profile';
 import { useAuth0 } from '@auth0/auth0-react';
+import { SettingsModal } from '../Settings/SettingsPage';
 
 const Header: React.FC<HeaderProp> = ({ chatOnly, deleteOnClick, setOpenConnection, showBackButton }) => {
   const { colorMode, toggleColorMode } = useContext(ThemeWrapperContext);
@@ -41,6 +42,7 @@ const Header: React.FC<HeaderProp> = ({ chatOnly, deleteOnClick, setOpenConnecti
     setShowDisconnectButton(false);
     setUserCredentials({ uri: '', password: '', userName: '', database: '', email: '' });
     localStorage.removeItem('neo4j.connection');
+    localStorage.setItem('userDisconnected', 'true');
     if (setOpenConnection) {
       setOpenConnection((prev) => ({ ...prev, openPopUp: true }));
     }
@@ -48,6 +50,7 @@ const Header: React.FC<HeaderProp> = ({ chatOnly, deleteOnClick, setOpenConnecti
   const chatAnchor = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
   const [showChatModeOption, setShowChatModeOption] = useState<boolean>(false);
+  const [showSettings, setShowSettings] = useState(false);
   const { setIsOpen } = useSpotlightContext();
   const isFirstTimeUser = useMemo(() => {
     return localStorage.getItem('neo4j.connection') === null;
@@ -173,11 +176,25 @@ const Header: React.FC<HeaderProp> = ({ chatOnly, deleteOnClick, setOpenConnecti
                     text='模型设置'
                     clean
                     size='large'
-                    onClick={() => navigate('/settings')}
+                    onClick={() => setShowSettings(true)}
                     placement='left'
                   >
                     <Cog6ToothIconOutline />
                   </IconButtonWithToolTip>
+                  {connectionStatus && (
+                    <IconButtonWithToolTip
+                      label='断开连接'
+                      text='断开数据库连接'
+                      clean
+                      size='large'
+                      onClick={chatOnlyDisconnect}
+                      placement='left'
+                    >
+                      <svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'>
+                        <path d='M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9' />
+                      </svg>
+                    </IconButtonWithToolTip>
+                  )}
                   {!SKIP_AUTH && <Profile />}
                   {pathname === '/readonly' &&
                     !isAuthenticated &&
@@ -315,6 +332,7 @@ const Header: React.FC<HeaderProp> = ({ chatOnly, deleteOnClick, setOpenConnecti
         menuAnchor={chatAnchor}
         isRoot={false}
       />
+      <SettingsModal isOpen={showSettings} onClose={() => setShowSettings(false)} />
     </>
   );
 };

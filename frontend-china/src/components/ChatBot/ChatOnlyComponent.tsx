@@ -178,7 +178,7 @@ const ChatContent: React.FC<ChatProps> = ({ chatMessages }) => {
           modes: {
             'graph+vector+fulltext': {
               message:
-                '欢迎使用 Neo4j 知识图谱对话。您可以提问关于已完全处理的文档的问题。',
+                '欢迎使用酷库知识图谱对话。您可以提问关于已完全处理的文档的问题。',
             },
           },
           user: 'chatbot',

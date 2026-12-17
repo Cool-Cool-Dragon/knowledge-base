@@ -193,7 +193,7 @@ const SideNav: React.FC<SideNavProps> = ({
                       downloadClickHandler(
                         { conversation: messages },
                         downloadLinkRef,
-                        'graph-builder-conversation.json'
+                        'cool-kb-conversation.json'
                       );
                     },
                   }}

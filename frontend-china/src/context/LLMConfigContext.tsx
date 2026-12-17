@@ -38,9 +38,9 @@ export function LLMConfigProvider({ children }: { children: ReactNode }) {
 
   const addConfig = (config: Omit<UserLLMConfig, 'id' | 'createdAt'>) => {
     const newConfig = configStorage.addLLMConfig(config);
-    setConfigs((prev) => [...prev, newConfig]);
-    // 直接设置选中的配置，避免 stale closure 问题
     configStorage.selectLLMConfig(newConfig.id);
+    const fresh = configStorage.loadConfig();
+    setConfigs(fresh.llmConfigs);
     setSelectedConfig(newConfig);
   };
 

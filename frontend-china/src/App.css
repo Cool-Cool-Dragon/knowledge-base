@@ -68,26 +68,26 @@
   display: block;
   margin: 7px auto;
   position: relative;
-  background: #FFF;
-  box-shadow: -12px 0 #FFF, 12px 0 #FFF;
+  background: rgb(var(--theme-palette-neutral-text-weak));
+  box-shadow: -12px 0 rgb(var(--theme-palette-neutral-text-weak)), 12px 0 rgb(var(--theme-palette-neutral-text-weak));
   box-sizing: border-box;
-  animation: shadowPulse 2s linear infinite;
+  animation: shadowPulse 1.4s ease-in-out infinite;
 }
 
 @keyframes shadowPulse {
   33% {
-    background: #FFF;
-    box-shadow: -12px 0 rgb(var(--theme-palette-primary-bg-strong)), 12px 0 #FFF;
+    background: rgb(var(--theme-palette-primary-bg-strong));
+    box-shadow: -12px 0 rgb(var(--theme-palette-neutral-text-weak)), 12px 0 rgb(var(--theme-palette-neutral-text-weak));
   }
 
   66% {
-    background: rgb(var(--theme-palette-primary-bg-strong));
-    box-shadow: -12px 0 #FFF, 12px 0 #FFF;
+    background: rgb(var(--theme-palette-neutral-text-weak));
+    box-shadow: -12px 0 rgb(var(--theme-palette-neutral-text-weak)), 12px 0 rgb(var(--theme-palette-primary-bg-strong));
   }
 
   100% {
-    background: #FFF;
-    box-shadow: -12px 0 #FFF, 12px 0 rgb(var(--theme-palette-primary-bg-strong));
+    background: rgb(var(--theme-palette-neutral-text-weak));
+    box-shadow: -12px 0 rgb(var(--theme-palette-primary-bg-strong)), 12px 0 rgb(var(--theme-palette-neutral-text-weak));
   }
 }
 .dropdownbtn{
@@ -498,4 +498,80 @@
 .animate-highlight {
   animation: highlightAnimation 1.5s ease-in-out;
   border: 2px solid rgb(var(--theme-palette-primary-bg-strong));
+}
+
+@keyframes typingBlink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+@keyframes thinkingBounce {
+  0%, 80%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-5px); }
+}
+
+.typing-cursor {
+  animation: typingBlink 1s step-end infinite;
+}
+
+.typing-dot {
+  animation: thinkingBounce 1.4s ease-in-out infinite;
+}
+
+@keyframes fadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+.chat-prose h1 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-top: 0.75rem;
+  margin-bottom: 0.375rem;
+  line-height: 1.4;
+}
+
+.chat-prose h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-top: 0.75rem;
+  margin-bottom: 0.375rem;
+  line-height: 1.4;
+}
+
+.chat-prose h3 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  margin-top: 0.5rem;
+  margin-bottom: 0.25rem;
+  line-height: 1.4;
+}
+
+.chat-prose h4,
+.chat-prose h5,
+.chat-prose h6 {
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-top: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.chat-prose p {
+  margin-top: 0.375rem;
+  margin-bottom: 0.375rem;
+}
+
+.chat-prose :is(ul, ol) {
+  margin-top: 0.25rem;
+  margin-bottom: 0.25rem;
+  padding-left: 1.25rem;
+}
+
+.chat-prose li {
+  margin-top: 0.125rem;
+  margin-bottom: 0.125rem;
+}
+
+.typing-cursor-fade {
+  animation: fadeOut 0.3s ease-out forwards;
 }

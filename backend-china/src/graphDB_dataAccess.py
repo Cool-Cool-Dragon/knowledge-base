@@ -128,24 +128,63 @@ class graphDBdataAccess:
             self.update_exception_db(obj_source_node.file_name,error_message)
             raise Exception(error_message)
     
-    def get_source_list(self):
+    def get_source_list(self, skip: int = 0, limit: int = 100, sort_by: str = "updatedAt", sort_order: str = "desc", search: str = None, status_filter: str = None, tag_filter: str = None):
         """
+        获取文档列表（支持分页、排序、筛选）
         Args:
-            uri: URI of the graph to extract
-            db_name: db_name is database name to connect to graph db
-            userName: Username to use for graph creation ( if None will use username from config file )
-            password: Password to use for graph creation ( if None will use password from config file )
-            file: File object containing the PDF file to be used
-            model: Type of model to use for extraction
+            skip: 跳过的记录数
+            limit: 返回的记录数
+            sort_by: 排序字段 (updatedAt, fileName, nodeCount, token_usage)
+            sort_order: 排序方向 (asc, desc)
+            search: 文件名搜索关键词
+            status_filter: 状态筛选
+            tag_filter: 标签筛选
         Returns:
-        Returns a list of sources that are in the database by querying the graph and
-        sorting the list by the last updated date. 
+            文档列表和总数
         """
         logging.info("Get existing files list from graph")
-        query = "MATCH(d:Document) WHERE d.fileName IS NOT NULL RETURN d ORDER BY d.updatedAt DESC"
-        result = self.graph.query(query,session_params={"database":self.graph._database})
+
+        # 构建 WHERE 条件
+        where_conditions = ["d.fileName IS NOT NULL"]
+        params = {"skip": skip, "limit": limit}
+
+        if search:
+            where_conditions.append("toLower(d.fileName) CONTAINS toLower($search)")
+            params["search"] = search
+
+        if status_filter:
+            where_conditions.append("d.status = $status_filter")
+            params["status_filter"] = status_filter
+
+        if tag_filter:
+            where_conditions.append("$tag_filter IN COALESCE(d.tags, [])")
+            params["tag_filter"] = tag_filter
+
+        where_clause = " AND ".join(where_conditions)
+
+        # 验证排序字段（防止注入）
+        allowed_sort_fields = {"updatedAt", "fileName", "nodeCount", "token_usage", "fileSize", "status"}
+        if sort_by not in allowed_sort_fields:
+            sort_by = "updatedAt"
+
+        sort_direction = "ASC" if sort_order.lower() == "asc" else "DESC"
+
+        # 获取总数
+        count_query = f"MATCH(d:Document) WHERE {where_clause} RETURN count(d) as total"
+        count_result = self.graph.query(count_query, params=params, session_params={"database": self.graph._database})
+        total = count_result[0]['total'] if count_result else 0
+
+        # 获取分页数据
+        query = f"""
+        MATCH(d:Document)
+        WHERE {where_clause}
+        RETURN d
+        ORDER BY d.{sort_by} {sort_direction}
+        SKIP $skip LIMIT $limit
+        """
+        result = self.graph.query(query, params=params, session_params={"database": self.graph._database})
         list_of_json_objects = [entry['d'] for entry in result]
-        return list_of_json_objects
+        return list_of_json_objects, total
         
     def update_KNN_graph(self, embedding_provider, embedding_model):
         """

@@ -464,6 +464,11 @@ export interface SourceListServerData {
   status: string;
   error?: string;
   message?: string;
+  total?: number;
+  skip?: number;
+  limit?: number;
+  sort_by?: string;
+  sort_order?: string;
 }
 
 export interface chatInfoMessage extends Partial<Messages> {
@@ -761,6 +766,25 @@ export interface ContextProps {
   // chunksToBeProces: number;
   // setChunksToBeProces: Dispatch<SetStateAction<number>>;
 }
+export interface EntityContext {
+  elementId: string;
+  label: string;
+  properties: Record<string, any>;
+}
+
+export interface TemporaryContext {
+  additionalText?: string;
+  entityRefs?: EntityContext[];
+}
+
+export interface ChatTemplate {
+  id: string;
+  command: string;
+  label: string;
+  template: string;
+  isCustom: boolean;
+}
+
 export interface MessageContextType {
   messages: Messages[] | [];
   setMessages: Dispatch<SetStateAction<Messages[]>>;
@@ -768,6 +792,8 @@ export interface MessageContextType {
   setClearHistoryData: Dispatch<SetStateAction<boolean>>;
   isDeleteChatLoading: boolean;
   setIsDeleteChatLoading: Dispatch<SetStateAction<boolean>>;
+  pendingEntityContext: EntityContext | null;
+  setPendingEntityContext: Dispatch<SetStateAction<EntityContext | null>>;
 }
 
 export interface GraphContextType {

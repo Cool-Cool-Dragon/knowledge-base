@@ -98,7 +98,16 @@ const Content: React.FC<ContentProps> = ({
   const { colorMode } = useContext(ThemeWrapperContext);
   const { isAuthenticated } = useAuth0();
   const { setIsOpen } = useSpotlightContext();
-  const { configs: userLLMConfigs } = useLLMConfig();
+  const { configs: userLLMConfigs, selectedConfig, selectConfig } = useLLMConfig();
+
+  // Sync: when selectedConfig changes in Settings, update model
+  useEffect(() => {
+    if (selectedConfig?.model && selectedConfig.model !== model) {
+      setModel(selectedConfig.model);
+      localStorage.setItem('selectedModel', selectedConfig.model);
+    }
+  }, [selectedConfig?.id]);
+
   const [alertStateForRetry, setAlertStateForRetry] = useState<BannerAlertProps>({
     showAlert: false,
     alertType: 'neutral',
@@ -261,6 +270,11 @@ const Content: React.FC<ContentProps> = ({
   const handleDropdownChange = (selectedOption: OptionType | null | void) => {
     if (selectedOption?.value) {
       setModel(selectedOption?.value);
+      // Sync: if the selected model matches a user config, auto-select it
+      const matchedConfig = userLLMConfigs.find((c) => c.model === selectedOption.value);
+      if (matchedConfig && matchedConfig.id !== selectedConfig?.id) {
+        selectConfig(matchedConfig.id);
+      }
     }
     setFilesData((prevfiles) => {
       return prevfiles.map((curfile) => {
@@ -607,6 +621,7 @@ const Content: React.FC<ContentProps> = ({
     const date = new Date();
     setProcessedCount(0);
     setConnectionStatus(false);
+    localStorage.setItem('userDisconnected', 'true');
     localStorage.removeItem('password');
     localStorage.removeItem('selectedModel');
     setUserCredentials({ uri: '', password: '', userName: '', database: '', email: '' });
@@ -1014,7 +1029,7 @@ const Content: React.FC<ContentProps> = ({
             <DropdownComponent
               onSelect={handleDropdownChange}
               options={userLLMConfigs.length > 0
-                ? Array.from(new Set([...llms, ...userLLMConfigs.map(c => c.model)]))
+                ? userLLMConfigs.map(c => ({ label: `${c.name} (${c.model})`, value: c.model }))
                 : (llms ?? [''])
               }
               placeholder='选择 LLM 模型'

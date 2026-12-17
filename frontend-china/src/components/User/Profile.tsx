@@ -4,7 +4,6 @@ import { ChevronDownIconOutline } from '@neo4j-ndl/react/icons';
 import { useAuth0 } from '@auth0/auth0-react';
 import { getTokenLimits, TokenLimitsResponse } from '../../services/TokenLimits';
 import { useCredentials } from '../../context/UserCredentials';
-import { isNeo4jUser } from '../../utils/Utils';
 
 export default function Profile() {
   const [showMenu, setShowOpen] = useState<boolean>(false);
@@ -52,8 +51,6 @@ export default function Profile() {
   }, [isAuthenticated, connectionStatus, user?.email, userCredentials?.email, fetchTokenLimits]);
 
   const settings = useMemo(() => {
-    const isNeo4j = isNeo4jUser(user?.email);
-
     const getDailyTokensTitle = () => {
       if (isLoadingTokens) {
         return '当日已用 Tokens：加载中...';
@@ -65,9 +62,6 @@ export default function Profile() {
         return '当日已用 Tokens：N/A';
       }
       const used = tokenLimits?.daily_used.toLocaleString() ?? 'N/A';
-      if (isNeo4j) {
-        return `当日已用 Tokens：${used}`;
-      }
       const limit = tokenLimits?.daily_limit.toLocaleString() ?? 'N/A';
       return `当日已用 Tokens：${used} / ${limit}`;
     };
@@ -83,9 +77,6 @@ export default function Profile() {
         return '当月已用 Tokens：N/A';
       }
       const used = tokenLimits?.monthly_used.toLocaleString() ?? 'N/A';
-      if (isNeo4j) {
-        return `当月已用 Tokens：${used}`;
-      }
       const limit = tokenLimits?.monthly_limit.toLocaleString() ?? 'N/A';
       return `当月已用 Tokens：${used} / ${limit}`;
     };
@@ -111,7 +102,6 @@ export default function Profile() {
     ];
 
     const exhausted =
-      !isNeo4j &&
       !isLoadingTokens &&
       !tokenError &&
       Boolean(tokenLimits) &&
@@ -130,7 +120,7 @@ export default function Profile() {
       items.push({
         title: '申请提高 Token 限额',
         onClick: () => {
-          window.open('mailto:llm-graph-builder@neo4j.com', '_blank');
+          window.open('mailto:coolcooldragon@hotmail.com', '_blank');
         },
         disabled: false,
       });
@@ -175,7 +165,7 @@ export default function Profile() {
           </Typography>
 
           <Typography variant='body-small' className='hidden max-w-[180px] truncate p-0.5 xl:block'>
-            {user?.email ?? 'john.doe@neo4j.com'}
+            {user?.email ?? 'user@example.com'}
           </Typography>
         </div>
         <IconButton ref={iconbtnRef} ariaLabel='settings' isClean onClick={handleClick}>

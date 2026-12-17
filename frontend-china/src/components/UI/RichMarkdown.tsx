@@ -5,6 +5,7 @@ import remarkMath from 'remark-math';
 import rehypeRaw from 'rehype-raw';
 import rehypeHighlight from 'rehype-highlight';
 import rehypeKatex from 'rehype-katex';
+import rehypeSanitize from 'rehype-sanitize';
 import mermaid from 'mermaid';
 import 'katex/dist/katex.min.css';
 import 'highlight.js/styles/github.css';
@@ -78,7 +79,7 @@ const RichMarkdown = memo(function RichMarkdown({ content, className }: RichMark
     <div className={className}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
-        rehypePlugins={[rehypeRaw, [rehypeHighlight, { detect: true }], rehypeKatex] as any}
+        rehypePlugins={[rehypeRaw, [rehypeHighlight, { detect: true }], rehypeKatex, rehypeSanitize] as any}
         components={components}
       >
         {content}

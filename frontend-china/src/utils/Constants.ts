@@ -235,7 +235,7 @@ export const buttonCaptions = {
 
 export const URLS = {
   DOCUMENT_INTELLIGENCE: 'https://console.neo4j.io/document-intelligence',
-  DOCUMENTATION: 'https://neo4j.com/labs/genai-ecosystem/llm-graph-builder',
+  DOCUMENTATION: 'https://github.com/Cool-Cool-Dragon/knowledge-base',
   GITHUB_ISSUES: 'https://github.com/Cool-Cool-Dragon/knowledge-base/issues',
 };
 

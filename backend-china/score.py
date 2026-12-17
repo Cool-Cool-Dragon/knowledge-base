@@ -1139,6 +1139,24 @@ async def backend_connection_configuration():
     finally:
         gc.collect()
     
+@app.get("/list_llm_configs")
+async def list_llm_configs():
+    """列出所有后端配置的 LLM 模型"""
+    configs = []
+    for key, value in os.environ.items():
+        if key.startswith("LLM_MODEL_CONFIG_") and value:
+            model_key = key.replace("LLM_MODEL_CONFIG_", "")
+            parts = [p.strip() for p in value.split(",")]
+            configs.append({
+                "key": model_key,
+                "model": parts[0] if len(parts) > 0 else "",
+                "base_url": parts[1] if len(parts) > 1 else "",
+                "api_key": parts[2] if len(parts) > 2 else "",
+                "has_api_key": len(parts) > 2 and bool(parts[2]) and not parts[2].startswith("your_") and "api_key" not in parts[2].lower(),
+            })
+    return {"success": True, "data": configs}
+
+
 @app.post("/schema_visualization")
 async def get_schema_visualization(credentials: Neo4jCredentials = Depends(get_neo4j_credentials)):
     try:

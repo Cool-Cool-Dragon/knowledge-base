@@ -1,4 +1,4 @@
-import { Button, Dialog, TextInput, Select, Banner, Dropzone, Typography, TextLink, Flex } from '@neo4j-ndl/react';
+import { Button, Dialog, TextInput, Select, Banner, Dropzone, Typography, Flex } from '@neo4j-ndl/react';
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { connectAPI } from '../../../services/ConnectAPI';
 import { useCredentials } from '../../../context/UserCredentials';
@@ -123,6 +123,7 @@ export default function ConnectionModal({
               content: '成功创建向量索引',
             });
             setConnectionStatus(true);
+            localStorage.removeItem('userDisconnected');
             localStorage.setItem(
               'neo4j.connection',
               JSON.stringify({
@@ -320,6 +321,7 @@ export default function ConnectionModal({
         ) {
           await fetchAndStoreEmbeddingModel(credential);
           setConnectionStatus(true);
+          localStorage.removeItem('userDisconnected');
           setShowDisconnectButton(true);
           setOpenConnection((prev) => ({ ...prev, openPopUp: false }));
           setMessage({
@@ -419,9 +421,7 @@ export default function ConnectionModal({
         <Dialog.Header htmlAttributes={{ id: 'form-dialog-title' }}>连接到 Neo4j</Dialog.Header>
         <Dialog.Content className='n-flex n-flex-col n-gap-token-4'>
           <Typography variant='body-medium' className='mb-4'>
-            <TextLink type='external' href='https://console.neo4j.io/'>
-              还没有 Neo4j 实例？从今天开始免费使用
-            </TextLink>
+            请填写您的 Neo4j 数据库连接信息
           </Typography>
           {connectionMessage?.type !== 'unknown' &&
             (vectorIndexLoading ? (

@@ -1,5 +1,5 @@
 {
-  "name": "neo4j-llm-graph-builder",
+  "name": "cool-kb",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -40,6 +40,7 @@
     "rehype-highlight": "^7.0.2",
     "rehype-katex": "^7.0.1",
     "rehype-raw": "^7.0.0",
+    "rehype-sanitize": "^6.0.0",
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
     "uuid": "^11.1.0"
