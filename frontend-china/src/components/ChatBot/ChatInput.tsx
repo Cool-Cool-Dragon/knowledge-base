@@ -34,7 +34,8 @@ const ChatInput: FC<ChatInputProps> = ({
   }, [value, adjustHeight]);
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey && !isComposing.current) {
+    // Cmd+Enter (Mac) or Ctrl+Enter (Windows) to send
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !isComposing.current) {
       e.preventDefault();
       if (value.trim() && !disabled) {
         onSubmit();
@@ -73,7 +74,7 @@ const ChatInput: FC<ChatInputProps> = ({
         setTimeout(() => { isComposing.current = false; }, 0);
       }}
       onPaste={handlePaste}
-      placeholder='输入消息，Shift+Enter 换行'
+      placeholder='输入消息，Cmd+Enter 发送'
       disabled={disabled}
       rows={1}
       maxLength={maxLength}

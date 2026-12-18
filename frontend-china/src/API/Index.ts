@@ -2,6 +2,7 @@ import axios from 'axios';
 import { url } from '../utils/Utils';
 import { UserCredentials } from '../types';
 import { loadConfig } from '../utils/configStorage';
+import { getEmbeddingConfig } from '../utils/EmbeddingConfigUtils';
 
 const api = axios.create({
   baseURL: url(),
@@ -74,6 +75,15 @@ api.interceptors.request.use(
       const llmConfig = getSelectedLLMConfig();
       if (llmConfig && !config.data.has('llm_config')) {
         config.data.append('llm_config', JSON.stringify(llmConfig));
+      }
+
+      // Inject embedding configuration
+      const embeddingConfig = getEmbeddingConfig();
+      if (embeddingConfig.provider && !config.data.has('embedding_provider')) {
+        config.data.append('embedding_provider', embeddingConfig.provider);
+      }
+      if (embeddingConfig.model && !config.data.has('embedding_model')) {
+        config.data.append('embedding_model', embeddingConfig.model);
       }
     } else if (globalCredentials && !(config.data instanceof FormData)) {
       // Convert plain object to FormData and add credentials

@@ -5,6 +5,15 @@ use std::fs::File;
 
 struct BackendProcess(Mutex<Option<Child>>);
 
+impl Drop for BackendProcess {
+    fn drop(&mut self) {
+        if let Some(mut child) = self.0.get_mut().ok().and_then(|mut c| c.take()) {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()

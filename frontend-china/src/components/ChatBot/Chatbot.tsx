@@ -735,10 +735,10 @@ const Chatbot: FC<ChatbotProps> = (props) => {
                   type='button'
                   disabled={loading || !connectionStatus || !inputMessage.trim()}
                   onClick={handleSubmit}
-                  className='flex-shrink-0 w-8 h-8 rounded-full flex! items-center justify-center bg-[#4f6ef7] hover:bg-[#3b5de7] text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors shadow-sm'
+                  className='flex-shrink-0 w-10 h-10 rounded-full flex! items-center justify-center bg-[#4f6ef7] hover:bg-[#3b5de7] text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors shadow-sm'
                   title='发送'
                 >
-                  <svg className='w-4 h-4' fill='none' stroke='currentColor' viewBox='0 0 24 24' strokeWidth={2.5}>
+                  <svg className='w-5 h-5' fill='none' stroke='currentColor' viewBox='0 0 24 24' strokeWidth={2.5}>
                     <path strokeLinecap='round' strokeLinejoin='round' d='M12 19V5m0 0l-6 6m6-6l6 6' />
                   </svg>
                 </button>

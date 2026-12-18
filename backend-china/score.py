@@ -637,7 +637,7 @@ async def connect(credentials: Neo4jCredentials = Depends(get_neo4j_credentials)
         
         # Credentials are automatically cached in get_neo4j_credentials dependency
         
-        result = await asyncio.to_thread(connection_check_and_get_vector_dimensions, graph, credentials.database, credentials.email, credentials.uri)
+        result = await asyncio.to_thread(connection_check_and_get_vector_dimensions, graph, credentials.database, credentials.email, credentials.uri, embedding_provider, embedding_model)
         end = time.time()
         elapsed_time = end - start
         json_obj = {'api_name':'connect','db_url':credentials.uri, 'userName':credentials.userName, 'database':credentials.database, 'count':1, 'logging_time': formatted_time(datetime.now(timezone.utc)), 'elapsed_api_time':f'{elapsed_time:.2f}','email':credentials.email}

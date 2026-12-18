@@ -286,29 +286,41 @@ class graphDBdataAccess:
                     logging.error(f"An unexpected error occurred while verifying GDS: {e}")
                     return False
             
-    def connection_check_and_get_vector_dimensions(self, database, email, uri):
+    def connection_check_and_get_vector_dimensions(self, database, email, uri, embedding_provider=None, embedding_model=None):
         """
         Get the vector index dimension from database and application configuration and DB connection status
-        
+
         Args:
             uri: URI of the graph to extract
             userName: Username to use for graph creation ( if None will use username from config file )
             password: Password to use for graph creation ( if None will use password from config file )
             db_name: db_name is database name to connect to graph db
+            embedding_provider: Optional embedding provider from frontend config
+            embedding_model: Optional embedding model from frontend config
         Returns:
         Returns a status of connection from NEO4j is success or failure
         """
-        
+
         db_vector_dimension = self.graph.query("""SHOW INDEXES YIELD *
                                     WHERE type = 'VECTOR' AND name = 'vector'
                                     RETURN options.indexConfig['vector.dimensions'] AS vector_dimensions
                                 """,session_params={"database":self.graph._database})
-        
-        result_chunks = self.graph.query("""match (c:Chunk) return size(c.embedding) as embeddingSize, count(*) as chunks, 
+
+        result_chunks = self.graph.query("""match (c:Chunk) return size(c.embedding) as embeddingSize, count(*) as chunks,
                                                     count(c.embedding) as hasEmbedding
                                 """,session_params={"database":self.graph._database})
-        
-        embedding_provider, embedding_model, application_dimension, _ = get_user_embedding_model(email, uri)
+
+        # Use frontend-provided embedding config if available, otherwise fall back to DB/env
+        if embedding_provider and embedding_model:
+            from src.shared.common_fn import EmbeddingConfig, get_embedding_dimension
+            config = EmbeddingConfig(provider=embedding_provider, model=embedding_model)
+            embedding_provider, embedding_model, application_dimension, _ = get_user_embedding_model(email, uri, config=config)
+        else:
+            embedding_provider, embedding_model, application_dimension, _ = get_user_embedding_model(email, uri)
+
+        # Coerce to int to avoid string/int comparison issues
+        if db_vector_dimension and len(db_vector_dimension) > 0:
+            db_vector_dimension[0]['vector_dimensions'] = int(db_vector_dimension[0]['vector_dimensions'])
 
         gds_status = self.check_gds_version()
         write_access = self.check_account_access(database=database)

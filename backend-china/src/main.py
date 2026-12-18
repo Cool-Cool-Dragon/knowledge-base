@@ -520,18 +520,20 @@ def update_graph(graph, embedding_provider, embedding_model):
   graph_DB_dataAccess = graphDBdataAccess(graph)
   graph_DB_dataAccess.update_KNN_graph(embedding_provider, embedding_model)
 
-def connection_check_and_get_vector_dimensions(graph, database, email, uri):
+def connection_check_and_get_vector_dimensions(graph, database, email, uri, embedding_provider=None, embedding_model=None):
   """
   Args:
     uri: URI of the graph to extract
     userName: Username to use for graph creation ( if None will use username from config file )
     password: Password to use for graph creation ( if None will use password from config file )
     db_name: db_name is database name to connect to graph db
+    embedding_provider: Optional embedding provider from frontend config
+    embedding_model: Optional embedding model from frontend config
   Returns:
    Returns a status of connection from NEO4j is success or failure
  """
   graph_DB_dataAccess = graphDBdataAccess(graph)
-  return graph_DB_dataAccess.connection_check_and_get_vector_dimensions(database, email, uri)
+  return graph_DB_dataAccess.connection_check_and_get_vector_dimensions(database, email, uri, embedding_provider, embedding_model)
 
 
 def merge_chunks_local(file_name, total_chunks, chunk_dir, merged_dir):

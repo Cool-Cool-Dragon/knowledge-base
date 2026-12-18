@@ -315,7 +315,7 @@ export default function ConnectionModal({
         );
 
         if (
-          (response.data.data.application_dimension === response.data.data.db_vector_dimension ||
+          (Number(response.data.data.application_dimension) === Number(response.data.data.db_vector_dimension) ||
             response.data.data.db_vector_dimension == 0) &&
           !response.data.data.chunks_exists
         ) {

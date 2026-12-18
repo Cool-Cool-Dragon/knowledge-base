@@ -84,6 +84,16 @@ def _canonical_sentence_transformer_model_name(model_name: str) -> str:
     return aliases.get(model_name, model_name)
 
 
+def _is_model_in_cache(model_name: str) -> bool:
+    """Check if model exists in HuggingFace cache."""
+    from pathlib import Path
+    hf_cache = Path.home() / ".cache" / "huggingface" / "hub"
+    # Convert model name to cache directory name (e.g., "Qwen/Qwen3-Embedding-0.6B" -> "models--Qwen--Qwen3-Embedding-0.6B")
+    cache_name = "models--" + model_name.replace("/", "--")
+    cache_dir = hf_cache / cache_name
+    return cache_dir.exists() and any(cache_dir.iterdir())
+
+
 def _get_sentence_transformer_embedding(model_name: str, model_path: str = None, progress_callback=None):
     """Threadsafe singleton for HuggingFaceEmbeddings.
     Uses HuggingFace cache (~/.cache/huggingface/hub/) directly, no separate download.
@@ -98,6 +108,19 @@ def _get_sentence_transformer_embedding(model_name: str, model_path: str = None,
             return _embedding_instances[model_name]
         if progress_callback:
             progress_callback(f"正在加载模型: {download_name}")
+
+        # Check if model is in cache first
+        is_cached = _is_model_in_cache(download_name)
+        if is_cached:
+            # Model in cache - load offline to avoid network requests
+            logging.info(f"Model {model_name} found in cache, loading offline")
+            os.environ['HF_HUB_OFFLINE'] = '1'
+            os.environ['TRANSFORMERS_OFFLINE'] = '1'
+        else:
+            # Model not in cache - use mirror for download
+            logging.info(f"Model {model_name} not in cache, will download from mirror")
+            os.environ.setdefault('HF_ENDPOINT', 'https://hf-mirror.com')
+
         _embedding_instances[model_name] = HuggingFaceEmbeddings(model_name=download_name)
         if progress_callback:
             progress_callback(f"模型加载完成: {model_name}")
