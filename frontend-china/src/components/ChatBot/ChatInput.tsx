@@ -69,7 +69,9 @@ const ChatInput: FC<ChatInputProps> = ({
       onChange={handleChange}
       onKeyDown={handleKeyDown}
       onCompositionStart={() => { isComposing.current = true; }}
-      onCompositionEnd={() => { isComposing.current = false; }}
+      onCompositionEnd={() => {
+        setTimeout(() => { isComposing.current = false; }, 0);
+      }}
       onPaste={handlePaste}
       placeholder='输入消息，Shift+Enter 换行'
       disabled={disabled}

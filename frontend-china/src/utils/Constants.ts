@@ -88,6 +88,8 @@ export interface EmbeddingModelOption {
   dimension: number;
   label: string;
   value: string;
+  size_mb?: number;
+  description?: string;
 }
 
 export const embeddingModels: EmbeddingModelOption[] = [
@@ -95,63 +97,77 @@ export const embeddingModels: EmbeddingModelOption[] = [
     provider: 'sentence-transformer',
     model: 'all-MiniLM-L6-v2',
     dimension: 384,
-    label: '本地模型 all-MiniLM-L6-v2 (384维，默认)',
+    label: 'all-MiniLM-L6-v2',
     value: 'sentence-transformer-all-MiniLM-L6-v2',
+    size_mb: 90,
+    description: '轻量级英文模型，适合快速原型',
   },
   {
     provider: 'sentence-transformer',
     model: 'all-MiniLM-L12-v2',
     dimension: 384,
-    label: '本地模型 all-MiniLM-L12-v2 (384维)',
+    label: 'all-MiniLM-L12-v2',
     value: 'sentence-transformer-all-MiniLM-L12-v2',
+    size_mb: 130,
+    description: '轻量级英文模型，更大上下文',
   },
   {
     provider: 'sentence-transformer',
     model: 'BAAI/bge-small-zh-v1.5',
     dimension: 512,
-    label: '本地模型 BGE-Small-ZH (512维，中文优化)',
+    label: 'BGE-Small-ZH',
     value: 'sentence-transformer-BAAI/bge-small-zh-v1.5',
+    size_mb: 100,
+    description: '中文优化小模型',
   },
   {
     provider: 'sentence-transformer',
     model: 'BAAI/bge-base-zh-v1.5',
     dimension: 768,
-    label: '本地模型 BGE-Base-ZH (768维，中文优化)',
+    label: 'BGE-Base-ZH',
     value: 'sentence-transformer-BAAI/bge-base-zh-v1.5',
+    size_mb: 400,
+    description: '中文优化中等模型',
   },
   {
     provider: 'sentence-transformer',
     model: 'Qwen/Qwen3-Embedding-0.6B',
     dimension: 1024,
-    label: '本地模型 Qwen3-Embedding-0.6B (1024维，通义千问)',
+    label: 'Qwen3-Embedding-0.6B',
     value: 'sentence-transformer-Qwen/Qwen3-Embedding-0.6B',
+    size_mb: 1100,
+    description: '通义千问 Embedding',
   },
   {
     provider: 'sentence-transformer',
     model: 'BAAI/bge-m3',
     dimension: 1024,
-    label: '本地模型 BGE-M3 (1024维，多语言)',
+    label: 'BGE-M3',
     value: 'sentence-transformer-BAAI/bge-m3',
+    size_mb: 2200,
+    description: '多语言模型',
   },
   {
     provider: 'sentence-transformer',
     model: 'BAAI/bge-large-zh-v1.5',
     dimension: 1024,
-    label: '本地模型 BGE-Large-ZH (1024维，中文优化)',
+    label: 'BGE-Large-ZH',
     value: 'sentence-transformer-BAAI/bge-large-zh-v1.5',
+    size_mb: 1300,
+    description: '中文优化大模型',
   },
   {
     provider: 'qwen',
     model: 'text-embedding-v3',
     dimension: 1024,
-    label: '通义文本嵌入 text-embedding-v3',
+    label: 'text-embedding-v3',
     value: 'qwen-text-embedding-v3',
   },
   {
     provider: 'tencent',
     model: 'huanxing-emb-2024-07-31',
     dimension: 1024,
-    label: '腾讯语义嵌入 huanxing-emb-2024-07-31',
+    label: 'huanxing-emb-2024-07-31',
     value: 'tencent-huanxing-emb-2024-07-31',
   },
 ];

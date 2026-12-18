@@ -59,3 +59,15 @@ yarn-error.log*
 # Temporary files
 *.tmp
 *.bak
+
+# Models (downloaded at runtime, not in git)
+local_model/
+tiktoken_bundled/
+tiktoken_cache_helper.py
+
+# Icon packs (source assets, not needed in git after icons are generated)
+cool_dragon_logo_pack/
+cool_dragon_icon_pack/
+
+# Tauri build artifacts
+src-tauri/target/

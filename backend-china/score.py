@@ -5,9 +5,18 @@ import json
 import logging
 import os
 import re
+import sys
 import time
 from datetime import datetime, timezone
 from typing import List
+
+# Configure tiktoken cache before importing anything that uses it
+if getattr(sys, 'frozen', False):
+    # Running in PyInstaller bundle
+    bundle_dir = sys._MEIPASS
+    tiktoken_cache_dir = os.path.join(bundle_dir, 'tiktoken_cache')
+    os.environ['TIKTOKEN_CACHE_DIR'] = tiktoken_cache_dir
+    print(f"tiktoken cache dir: {tiktoken_cache_dir}")
 
 import uvicorn
 from dotenv import load_dotenv
@@ -1326,25 +1335,20 @@ async def change_embedding_model_stream(
         try:
             start_time = time.time()
 
-            # Progress callback that yields SSE events
-            def progress_callback(message: str):
-                yield f"data: {json.dumps({'type': 'progress', 'message': message})}\n\n"
+            yield json.dumps({'type': 'start', 'message': f'正在加载模型: {embedding_model}...'})
 
-            # Yield initial message
-            yield f"data: {json.dumps({'type': 'start', 'message': f'正在加载模型: {embedding_model}...'})}\n\n"
-
-            # Run the embedding model change with progress callback
+            # Run the embedding model change
             result = await asyncio.to_thread(
                 change_user_embedding_model,
                 credentials.email,
                 credentials.uri,
                 embedding_provider,
                 embedding_model,
-                progress_callback
+                None
             )
 
             if result.get("status") == "Failed":
-                yield f"data: {json.dumps({'type': 'error', 'message': result.get('message', 'Failed to change embedding model.')})}\n\n"
+                yield json.dumps({'type': 'error', 'message': result.get('message', 'Failed to change embedding model.')})
                 return
 
             message = "Embedding model changed successfully."
@@ -1352,7 +1356,7 @@ async def change_embedding_model_stream(
             if change_index:
                 create_vector_fulltext_indexes(credentials, embedding_provider, embedding_model)
                 message += " Vector index was dropped and recreated."
-                yield f"data: {json.dumps({'type': 'progress', 'message': '正在重建向量索引...'})}\n\n"
+                yield json.dumps({'type': 'progress', 'message': '正在重建向量索引...'})
 
             elapsed_time = time.time() - start_time
             json_obj = {
@@ -1366,12 +1370,11 @@ async def change_embedding_model_stream(
             }
             logger.log_struct(json_obj, "INFO")
 
-            # Yield success message
-            yield f"data: {json.dumps({'type': 'success', 'message': message, 'data': {'embedding_provider': result.get('new_embedding_provider'), 'embedding_model': result.get('new_embedding_model')}})}\n\n"
+            yield json.dumps({'type': 'success', 'message': message, 'data': {'embedding_provider': result.get('new_embedding_provider'), 'embedding_model': result.get('new_embedding_model')}})
 
         except Exception as e:
             logging.exception("Error in change_embedding_model_stream")
-            yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
+            yield json.dumps({'type': 'error', 'message': str(e)})
 
     return EventSourceResponse(generate(), ping=60)
 
@@ -1422,6 +1425,190 @@ async def change_embedding_model(
         return create_api_response("Failed", message="An unexpected error occurred.", error="Internal server error")
     finally:
         gc.collect()
+
+
+# ==================== Embedding Model Marketplace API ====================
+
+# Model metadata for the marketplace
+EMBEDDING_MODELS_CATALOG = [
+    {
+        "model": "all-MiniLM-L6-v2",
+        "display_name": "all-MiniLM-L6-v2",
+        "description": "轻量级英文模型，适合快速原型",
+        "dimension": 384,
+        "size_mb": 90,
+        "hf_name": "sentence-transformers/all-MiniLM-L6-v2",
+    },
+    {
+        "model": "all-MiniLM-L12-v2",
+        "display_name": "all-MiniLM-L12-v2",
+        "description": "轻量级英文模型，更大上下文",
+        "dimension": 384,
+        "size_mb": 130,
+        "hf_name": "sentence-transformers/all-MiniLM-L12-v2",
+    },
+    {
+        "model": "BAAI/bge-small-zh-v1.5",
+        "display_name": "BGE-Small-ZH",
+        "description": "中文优化小模型，512维",
+        "dimension": 512,
+        "size_mb": 100,
+        "hf_name": "BAAI/bge-small-zh-v1.5",
+    },
+    {
+        "model": "BAAI/bge-base-zh-v1.5",
+        "display_name": "BGE-Base-ZH",
+        "description": "中文优化中等模型，768维",
+        "dimension": 768,
+        "size_mb": 400,
+        "hf_name": "BAAI/bge-base-zh-v1.5",
+    },
+    {
+        "model": "Qwen/Qwen3-Embedding-0.6B",
+        "display_name": "Qwen3-Embedding-0.6B",
+        "description": "通义千问 Embedding，1024维",
+        "dimension": 1024,
+        "size_mb": 1100,
+        "hf_name": "Qwen/Qwen3-Embedding-0.6B",
+    },
+    {
+        "model": "BAAI/bge-m3",
+        "display_name": "BGE-M3",
+        "description": "多语言模型，1024维",
+        "dimension": 1024,
+        "size_mb": 2200,
+        "hf_name": "BAAI/bge-m3",
+    },
+    {
+        "model": "BAAI/bge-large-zh-v1.5",
+        "display_name": "BGE-Large-ZH",
+        "description": "中文优化大模型，1024维",
+        "dimension": 1024,
+        "size_mb": 1300,
+        "hf_name": "BAAI/bge-large-zh-v1.5",
+    },
+]
+
+
+def _get_local_model_dir(model_name: str) -> str:
+    """Get the HuggingFace cache directory for a downloaded model."""
+    from src.shared.common_fn import _canonical_sentence_transformer_model_name
+    canonical = _canonical_sentence_transformer_model_name(model_name)
+    hf_cache = os.path.expanduser("~/.cache/huggingface/hub")
+    # HF cache uses models--org--name format
+    cache_dir_name = "models--" + canonical.replace("/", "--")
+    return os.path.join(hf_cache, cache_dir_name)
+
+
+def _get_model_size_mb(model_dir: str) -> float:
+    """Calculate the size of a model directory in MB."""
+    if not os.path.isdir(model_dir):
+        return 0.0
+    total_size = 0
+    for dirpath, dirnames, filenames in os.walk(model_dir):
+        for f in filenames:
+            fp = os.path.join(dirpath, f)
+            if os.path.exists(fp):
+                total_size += os.path.getsize(fp)
+    return round(total_size / (1024 * 1024), 1)
+
+
+@app.post("/embedding_model_status")
+async def embedding_model_status():
+    """Get the download status of all embedding models in the catalog."""
+    try:
+        models_status = []
+        for model_info in EMBEDDING_MODELS_CATALOG:
+            model_dir = _get_local_model_dir(model_info["model"])
+            is_downloaded = os.path.isdir(model_dir)
+            size_mb = _get_model_size_mb(model_dir) if is_downloaded else 0.0
+            models_status.append({
+                "model": model_info["model"],
+                "display_name": model_info["display_name"],
+                "description": model_info["description"],
+                "dimension": model_info["dimension"],
+                "size_mb": model_info["size_mb"],
+                "downloaded": is_downloaded,
+                "actual_size_mb": size_mb,
+            })
+        return create_api_response("Success", data=models_status)
+    except Exception as e:
+        logging.exception("Error in embedding_model_status")
+        return create_api_response("Failed", message=str(e), error="Internal server error")
+
+
+@app.get("/download_embedding_model_stream")
+async def download_embedding_model_stream(
+    request: Request,
+    model: str = "",
+):
+    """Download an embedding model with SSE progress streaming."""
+    async def generate():
+        try:
+            if not model:
+                yield json.dumps({'type': 'error', 'message': '模型名称不能为空'})
+                return
+
+            # Find model in catalog
+            model_info = next((m for m in EMBEDDING_MODELS_CATALOG if m["model"] == model), None)
+            if not model_info:
+                yield json.dumps({'type': 'error', 'message': f'未知模型: {model}'})
+                return
+
+            model_dir = _get_local_model_dir(model)
+            if os.path.isdir(model_dir):
+                display_name = model_info["display_name"]
+                yield json.dumps({'type': 'start', 'message': '模型已存在，跳过下载'})
+                yield json.dumps({'type': 'success', 'message': f'{display_name} 已就绪', 'data': {'model': model, 'already_downloaded': True}})
+                return
+
+            display_name = model_info["display_name"]
+            yield json.dumps({'type': 'start', 'message': f'开始下载: {display_name}...'})
+
+            # Download model in thread
+            from src.shared.common_fn import _ensure_sentence_transformer_model_downloaded
+
+            def download_task():
+                _ensure_sentence_transformer_model_downloaded(model, model_dir)
+                return True
+
+            # Run download
+            await asyncio.to_thread(download_task)
+
+            yield json.dumps({'type': 'progress', 'message': '下载完成'})
+            yield json.dumps({'type': 'success', 'message': f'{display_name} 下载完成', 'data': {'model': model}})
+
+        except Exception as e:
+            logging.exception("Error in download_embedding_model_stream")
+            yield json.dumps({'type': 'error', 'message': str(e)})
+
+    return EventSourceResponse(generate(), ping=60)
+
+
+@app.post("/download_embedding_model")
+async def download_embedding_model(
+    model: str = Form(""),
+):
+    """Download an embedding model (non-streaming version)."""
+    try:
+        if not model:
+            return create_api_response("Failed", message="模型名称不能为空")
+
+        model_info = next((m for m in EMBEDDING_MODELS_CATALOG if m["model"] == model), None)
+        if not model_info:
+            return create_api_response("Failed", message=f"未知模型: {model}")
+
+        model_dir = _get_local_model_dir(model)
+        if os.path.isdir(model_dir):
+            return create_api_response("Success", message="模型已下载", data={"model": model})
+
+        from src.shared.common_fn import _ensure_sentence_transformer_model_downloaded
+        await asyncio.to_thread(_ensure_sentence_transformer_model_downloaded, model, model_dir)
+
+        return create_api_response("Success", message=f"{model_info['display_name']} 下载完成", data={"model": model})
+    except Exception as e:
+        logging.exception("Error in download_embedding_model")
+        return create_api_response("Failed", message=str(e), error="Internal server error")
 
 
 # ==================== Tag Management API ====================

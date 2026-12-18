@@ -1,5 +1,5 @@
 import { Dropzone, Flex, SpotlightTarget, Typography } from '@neo4j-ndl/react';
-import { useState, FunctionComponent, useEffect } from 'react';
+import { useState, FunctionComponent, useEffect, useRef } from 'react';
 import Loader from '../../../utils/Loader';
 import { v4 as uuidv4 } from 'uuid';
 import { useCredentials } from '../../../context/UserCredentials';
@@ -20,6 +20,7 @@ const DropZone: FunctionComponent = () => {
   const [isClicked, setIsClicked] = useState<boolean>(false);
   const { userCredentials } = useCredentials();
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const uploadStatsRef = useRef({ total: 0, success: 0, failed: 0 });
   const onDropHandler = (f: Partial<globalThis.File>[]) => {
     setIsClicked(true);
     setSelectedFiles(f.map((f) => f as File));
@@ -91,6 +92,9 @@ const DropZone: FunctionComponent = () => {
   };
   useEffect(() => {
     if (selectedFiles.length > 0) {
+      // Initialize upload stats for batch upload
+      uploadStatsRef.current = { total: selectedFiles.length, success: 0, failed: 0 };
+
       for (let index = 0; index < selectedFiles.length; index++) {
         const file = selectedFiles[index];
         if (filesData[index]?.status == 'None' && isClicked) {
@@ -170,9 +174,13 @@ const DropZone: FunctionComponent = () => {
             uploadNextChunk();
           }
         } catch (error) {
+          uploadStatsRef.current.failed++;
           setIsLoading(false);
           if (error instanceof Error) {
-            showErrorToast(`发生错误: ${error.message}`, true);
+            // Only show error toast if it's a single file upload or critical error
+            if (uploadStatsRef.current.total === 1) {
+              showErrorToast(`发生错误: ${error.message}`, true);
+            }
           }
           setFilesData((prevfiles) =>
             prevfiles.map((curfile) => {
@@ -188,6 +196,7 @@ const DropZone: FunctionComponent = () => {
           );
         }
       } else {
+        uploadStatsRef.current.success++;
         setFilesData((prevfiles) =>
           prevfiles.map((curfile) => {
             if (curfile.name == file.name) {
@@ -203,7 +212,21 @@ const DropZone: FunctionComponent = () => {
         );
         setIsClicked(false);
         setIsLoading(false);
-        showSuccessToast(`${file.name} 上传成功`);
+
+        // Show summary toast when all files are uploaded
+        const stats = uploadStatsRef.current;
+        if (stats.success + stats.failed === stats.total) {
+          if (stats.total === 1) {
+            // Single file: show simple success message
+            showSuccessToast(`${file.name} 上传成功`);
+          } else if (stats.failed === 0) {
+            // Multiple files, all success
+            showSuccessToast(`成功上传 ${stats.success} 个文件`);
+          } else {
+            // Multiple files with some failures
+            showNormalToast(`上传完成：${stats.success} 个成功，${stats.failed} 个失败`);
+          }
+        }
       }
     };
 
@@ -265,7 +288,12 @@ const DropZone: FunctionComponent = () => {
             },
             onDropRejected: (e) => {
               if (e.length) {
-                showErrorToast('上传失败，不支持的文件扩展名');
+                // Show detailed error for rejected files
+                const rejectedNames = e.map(item => item.file.name).join(', ');
+                const message = e.length === 1
+                  ? `文件 "${rejectedNames}" 不支持的格式。支持的格式：PDF, Word, Excel, PPT, 图片, HTML, TXT, Markdown`
+                  : `${e.length} 个文件格式不支持：${rejectedNames}。支持的格式：PDF, Word, Excel, PPT, 图片, HTML, TXT, Markdown`;
+                showErrorToast(message, true);
               }
             },
           }}

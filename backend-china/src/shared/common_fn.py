@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 import requests
 from src.entities.user_credential import Neo4jCredentials
+from transformers import AutoTokenizer, AutoModel
+from langchain_huggingface import HuggingFaceEmbeddings
 from threading import Lock, RLock
 from urllib.parse import urlparse
 from src.shared.llm_graph_builder_exception import LLMGraphBuilderException
@@ -67,8 +69,8 @@ _embedding_instances = {}
 _embedding_locks = {}
 
 
-def _canonical_fastembed_model_name(model_name: str) -> str:
-    """Map short aliases to canonical fastembed model IDs."""
+def _canonical_sentence_transformer_model_name(model_name: str) -> str:
+    """Map short aliases to canonical Hugging Face sentence-transformer IDs."""
     aliases = {
         "all-MiniLM-L6-v2": "sentence-transformers/all-MiniLM-L6-v2",
         "all-MiniLM-L12-v2": "sentence-transformers/all-MiniLM-L12-v2",
@@ -82,38 +84,11 @@ def _canonical_fastembed_model_name(model_name: str) -> str:
     return aliases.get(model_name, model_name)
 
 
-class FastembedEmbeddings:
-    """Lightweight ONNX-based embeddings using fastembed (no torch required)."""
-
-    def __init__(self, model_name: str, progress_callback=None):
-        from fastembed import TextEmbedding
-        canonical = _canonical_fastembed_model_name(model_name)
-        # Try to use HuggingFace cache if available (faster, already downloaded)
-        cache_dir = os.environ.get("FASTEMBED_CACHE_PATH")
-        logging.info(f"Loading fastembed model: {canonical}")
-        if progress_callback:
-            progress_callback(f"正在加载模型: {canonical}")
-        if cache_dir:
-            self._model = TextEmbedding(model_name=canonical, cache_dir=cache_dir)
-        else:
-            self._model = TextEmbedding(model_name=canonical)
-        self._dim = self._model.embedding_size
-        if progress_callback:
-            progress_callback(f"模型加载完成，维度: {self._dim}")
-
-    def embed_documents(self, texts: list[str]) -> list[list[float]]:
-        return [list(e) for e in self._model.embed(texts)]
-
-    def embed_query(self, text: str) -> list[float]:
-        return list(self._model.query_embed([text]))[0]
-
-    @property
-    def dim(self):
-        return self._dim
-
-
-def _get_sentence_transformer_embedding(model_name: str, progress_callback=None):
-    """Threadsafe singleton for FastembedEmbeddings (ONNX runtime, no torch)."""
+def _get_sentence_transformer_embedding(model_name: str, model_path: str = None, progress_callback=None):
+    """Threadsafe singleton for HuggingFaceEmbeddings.
+    Uses HuggingFace cache (~/.cache/huggingface/hub/) directly, no separate download.
+    """
+    download_name = _canonical_sentence_transformer_model_name(model_name)
     if model_name not in _embedding_locks:
         _embedding_locks[model_name] = Lock()
     if model_name in _embedding_instances:
@@ -121,8 +96,12 @@ def _get_sentence_transformer_embedding(model_name: str, progress_callback=None)
     with _embedding_locks[model_name]:
         if model_name in _embedding_instances:
             return _embedding_instances[model_name]
-        _embedding_instances[model_name] = FastembedEmbeddings(model_name, progress_callback=progress_callback)
-        logging.info(f"Fastembed model {model_name} initialized (dim={_embedding_instances[model_name].dim}).")
+        if progress_callback:
+            progress_callback(f"正在加载模型: {download_name}")
+        _embedding_instances[model_name] = HuggingFaceEmbeddings(model_name=download_name)
+        if progress_callback:
+            progress_callback(f"模型加载完成: {model_name}")
+        logging.info(f"Embedding model {model_name} initialized (HF cache: {download_name}).")
         return _embedding_instances[model_name]
 
 def _get_bedrock_embeddings(model_name: str):
@@ -359,6 +338,57 @@ def create_graph_database_connection(credentials):
 
 
 
+MODEL_DIMENSIONS = {
+    "openai": {
+        "text-embedding-3-large": 3072,
+        "text-embedding-3-small": 1536,
+        "text-embedding-ada-002": 1536,
+    },
+    "gemini": {
+        "gemini-embedding-001": 3072,
+        "text-embedding-005": 768,
+    },
+    "titan": {
+        "amazon.titan-embed-text-v2:0": 1024,
+        "amazon.titan-embed-text-v1": 1536,
+    },
+    "sentence-transformer": {
+        "all-MiniLM-L6-v2": 384,
+        "sentence-transformers/all-MiniLM-L6-v2": 384,
+        "all-MiniLM-L12-v2": 384,
+        "sentence-transformers/all-MiniLM-L12-v2": 384,
+        "paraphrase-multilingual-mpnet-v2": 384,
+        "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2": 384,
+        "bge-large-zh": 1024,
+        "BAAI/bge-large-zh-v1.5": 1024,
+        "bge-base-zh": 768,
+        "BAAI/bge-base-zh-v1.5": 768,
+        "bge-m3": 1024,
+        "BAAI/bge-m3": 1024,
+        "bge-small-zh": 512,
+        "BAAI/bge-small-zh-v1.5": 512,
+        "Qwen/Qwen3-Embedding-0.6B": 1024,
+    },
+    "qwen": {
+        "text-embedding-v3": 1024,
+        "text-embedding-v4": 3072,
+        "Qwen3-Embedding-0.6B": 1024,
+    },
+    "tencent": {
+        "huanxing-emb-2024-07-31": 2048,
+    },
+}
+
+
+def get_embedding_dimension(embedding_provider: str, embedding_model_name: str) -> int:
+    """Get embedding dimension without loading the model."""
+    provider = embedding_provider.lower()
+    model = embedding_model_name
+    if provider not in MODEL_DIMENSIONS or model not in MODEL_DIMENSIONS[provider]:
+        raise ValueError(f"Unsupported provider/model: {provider}/{model}")
+    return MODEL_DIMENSIONS[provider][model]
+
+
 def load_embedding_model(
     embedding_provider: str,
     embedding_model_name: str,
@@ -382,61 +412,16 @@ def load_embedding_model(
     Raises:
         ValueError: If provider or model is not supported.
     """
-    # Mapping of model dimensions for each provider
-    model_dimensions = {
-        "openai": {
-            "text-embedding-3-large": 3072,
-            "text-embedding-3-small": 1536,
-            "text-embedding-ada-002": 1536,
-        },
-        "gemini": {
-            "gemini-embedding-001": 3072,
-            "text-embedding-005": 768,
-        },
-        "titan": {
-            "amazon.titan-embed-text-v2:0": 1024,
-            "amazon.titan-embed-text-v1": 1536,
-        },
-        "sentence-transformer": {
-            "all-MiniLM-L6-v2": 384,
-            "sentence-transformers/all-MiniLM-L6-v2": 384,
-            "all-MiniLM-L12-v2": 384,
-            "sentence-transformers/all-MiniLM-L12-v2": 384,
-            "paraphrase-multilingual-mpnet-v2": 384,
-            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2": 384,
-            "bge-large-zh": 1024,
-            "BAAI/bge-large-zh-v1.5": 1024,
-            "bge-base-zh": 768,
-            "BAAI/bge-base-zh-v1.5": 768,
-            "bge-m3": 1024,
-            "BAAI/bge-m3": 1024,
-            "bge-small-zh": 512,
-            "BAAI/bge-small-zh-v1.5": 512,
-            "Qwen/Qwen3-Embedding-0.6B": 1024,
-        },
-        "qwen": {
-            "text-embedding-v3": 1024,
-            "text-embedding-v4": 3072,
-            "Qwen3-Embedding-0.6B": 1024,
-        },
-        "tencent": {
-            "huanxing-emb-2024-07-31": 2048,
-        },
-    }
+    dimension = get_embedding_dimension(embedding_provider, embedding_model_name)
 
     provider = embedding_provider.lower()
     model = embedding_model_name
 
-    if provider not in model_dimensions or model not in model_dimensions[provider]:
-        raise ValueError(f"Unsupported provider/model: {provider}/{model}")
-
-    dimension = model_dimensions[provider][model]
-
     if provider == "openai":
         embeddings = OpenAIEmbeddings(
             model=model,
-            api_key=api_key,  # None will use env var OPENAI_API_KEY
-            base_url=base_url,  # None will use default OpenAI endpoint
+            api_key=api_key,
+            base_url=base_url,
         )
     elif provider == "gemini":
         embeddings = GoogleGenerativeAIEmbeddings(model=model, vertexai=True)
@@ -910,12 +895,7 @@ def get_user_embedding_model(email: str, uri: str, config: Optional[EmbeddingCon
             embedding_provider = config.provider
             embedding_model = config.model
             logging.info("Using frontend-provided embedding config: provider=%s, model=%s", embedding_provider, embedding_model)
-            _, embedding_dimension = load_embedding_model(
-                embedding_provider,
-                embedding_model,
-                api_key=config.api_key,
-                base_url=config.base_url,
-            )
+            embedding_dimension = get_embedding_dimension(embedding_provider, embedding_model)
             return embedding_provider, embedding_model, embedding_dimension, allow_embedding_change
 
         # --- Priority 2 & 3: Environment / DB lookup (existing logic) ---
@@ -929,7 +909,7 @@ def get_user_embedding_model(email: str, uri: str, config: Optional[EmbeddingCon
             logging.info("Using default embedding provider: %s, model: %s", embedding_provider, embedding_model)
             if not embedding_provider or not embedding_model:
                 raise EnvironmentError("EMBEDDING_PROVIDER and EMBEDDING_MODEL environment variables must be set")
-            _, embedding_dimension = load_embedding_model(embedding_provider, embedding_model)
+            embedding_dimension = get_embedding_dimension(embedding_provider, embedding_model)
             return embedding_provider, embedding_model, embedding_dimension, allow_embedding_change
         else:
             token_uri = get_value_from_env("TOKEN_TRACKER_DB_URI")
@@ -1032,7 +1012,7 @@ def change_user_embedding_model(email:str, uri:str, new_embedding_provider: str,
             user_node = result[0]["u"]
             
         old_dimension = user_node.get("embedding_dimension") if user_node else 384
-        _, new_dimension = load_embedding_model(new_embedding_provider, new_embedding_model, progress_callback=progress_callback)
+        new_dimension = get_embedding_dimension(new_embedding_provider, new_embedding_model)
         if auth_required:
             update_query = """
             MATCH (u:User {email: $email})

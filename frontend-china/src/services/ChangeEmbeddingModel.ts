@@ -93,5 +93,74 @@ const changeEmbeddingModelStream = async (
   });
 };
 
-export { changeEmbeddingModelAPI, changeEmbeddingModelStream };
+export interface EmbeddingModelStatus {
+  model: string;
+  display_name: string;
+  description: string;
+  dimension: number;
+  size_mb: number;
+  downloaded: boolean;
+  actual_size_mb: number;
+}
+
+const getEmbeddingModelStatus = async (): Promise<EmbeddingModelStatus[]> => {
+  try {
+    const response = await api.post(`/embedding_model_status`);
+    const data = response.data?.data || response.data;
+    return Array.isArray(data) ? data : [];
+  } catch (error) {
+    console.log('Error fetching embedding model status:', error);
+    return [];
+  }
+};
+
+const downloadEmbeddingModel = async (model: string): Promise<void> => {
+  try {
+    const response = await api.post(`/download_embedding_model`, null, {
+      params: { model },
+    });
+    return response.data;
+  } catch (error) {
+    console.log('Error downloading embedding model:', error);
+    throw error;
+  }
+};
+
+const downloadEmbeddingModelStream = async (
+  model: string,
+  onProgress: EmbeddingProgressCallback
+): Promise<void> => {
+  const eventSource = new EventSource(
+    `${import.meta.env.VITE_BACKEND_API_URL}/download_embedding_model_stream?model=${encodeURIComponent(model)}`,
+    { withCredentials: true }
+  );
+
+  return new Promise((resolve, reject) => {
+    eventSource.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        onProgress(data);
+
+        if (data.type === 'success' || data.type === 'error') {
+          eventSource.close();
+          if (data.type === 'success') {
+            resolve();
+          } else {
+            reject(new Error(data.message));
+          }
+        }
+      } catch (error) {
+        console.error('Error parsing SSE event:', error);
+      }
+    };
+
+    eventSource.onerror = (error) => {
+      console.error('EventSource error:', error);
+      eventSource.close();
+      reject(error);
+    };
+  });
+};
+
+export { changeEmbeddingModelAPI, changeEmbeddingModelStream, getEmbeddingModelStatus, downloadEmbeddingModel, downloadEmbeddingModelStream };
 export type { EmbeddingProgressCallback };
