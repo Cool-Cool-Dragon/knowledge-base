@@ -18,6 +18,11 @@ if getattr(sys, 'frozen', False):
     os.environ['TIKTOKEN_CACHE_DIR'] = tiktoken_cache_dir
     print(f"tiktoken cache dir: {tiktoken_cache_dir}")
 
+# Set HuggingFace offline mode and mirror early to prevent network timeouts
+os.environ.setdefault('HF_ENDPOINT', 'https://hf-mirror.com')
+os.environ.setdefault('HF_HUB_OFFLINE', '0')
+os.environ.setdefault('TRANSFORMERS_OFFLINE', '0')
+
 import uvicorn
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, Request, UploadFile, Body
@@ -1614,13 +1619,19 @@ async def download_embedding_model(
 # ==================== Tag Management API ====================
 
 @app.get("/tags")
-async def get_tags():
+async def get_tags(request: Request):
     """获取所有已使用的标签"""
     try:
-        graph = create_graph_database_connection_from_env()
-        graphDb_data_Access = graphDBdataAccess(graph)
-        tags = await asyncio.to_thread(graphDb_data_Access.get_all_tags)
-        return create_api_response("Success", data={"tags": tags})
+        try:
+            credentials = await get_neo4j_credentials_from_session(request)
+            graph = create_graph_database_connection(credentials)
+            graphDb_data_Access = graphDBdataAccess(graph)
+            tags = await asyncio.to_thread(graphDb_data_Access.get_all_tags)
+            return create_api_response("Success", data={"tags": tags})
+        except Exception as cred_error:
+            # If credentials not available (not connected yet), return empty list
+            logging.warning(f"Tags requested before connection: {cred_error}")
+            return create_api_response("Success", data={"tags": []})
     except Exception as e:
         logging.exception("Error getting tags")
         return create_api_response("Failed", message="获取标签失败", error=str(e))
@@ -1637,10 +1648,11 @@ def create_graph_database_connection_from_env():
     return Neo4jGraph(url=uri, username=username, password=password, database=database)
 
 @app.post("/tags")
-async def create_tag(tag: str = Form(...)):
+async def create_tag(request: Request, tag: str = Form(...)):
     """创建全局标签"""
     try:
-        graph = create_graph_database_connection_from_env()
+        credentials = await get_neo4j_credentials(request)
+        graph = create_graph_database_connection(credentials)
         graphDb_data_Access = graphDBdataAccess(graph)
         result = await asyncio.to_thread(graphDb_data_Access.create_tag, tag)
         return create_api_response("Success", data={"tag": result}, message="标签创建成功")
@@ -1654,10 +1666,11 @@ async def create_tag(tag: str = Form(...)):
 
 
 @app.delete("/tags/{tag}")
-async def delete_tag(tag: str):
+async def delete_tag(request: Request, tag: str):
     """删除全局标签（从所有文档移除 + 删除标签节点）"""
     try:
-        graph = create_graph_database_connection_from_env()
+        credentials = await get_neo4j_credentials(request)
+        graph = create_graph_database_connection(credentials)
         graphDb_data_Access = graphDBdataAccess(graph)
         await asyncio.to_thread(graphDb_data_Access.delete_tag, tag)
         return create_api_response("Success", message="标签删除成功")
@@ -1669,10 +1682,11 @@ async def delete_tag(tag: str):
 
 
 @app.delete("/tags/{tag}/from_all")
-async def remove_tag_from_all(tag: str):
+async def remove_tag_from_all(request: Request, tag: str):
     """从所有文档移除标签（保留标签节点）"""
     try:
-        graph = create_graph_database_connection_from_env()
+        credentials = await get_neo4j_credentials(request)
+        graph = create_graph_database_connection(credentials)
         graphDb_data_Access = graphDBdataAccess(graph)
         await asyncio.to_thread(graphDb_data_Access.remove_tag_from_all_documents, tag)
         return create_api_response("Success", message="已从所有文档移除标签")
@@ -1684,13 +1698,19 @@ async def remove_tag_from_all(tag: str):
 
 
 @app.get("/document/{file_name}/tags")
-async def get_document_tags(file_name: str):
+async def get_document_tags(request: Request, file_name: str):
     """获取文档的标签列表"""
     try:
-        graph = create_graph_database_connection_from_env()
-        graphDb_data_Access = graphDBdataAccess(graph)
-        tags = await asyncio.to_thread(graphDb_data_Access.get_document_tags, file_name)
-        return create_api_response("Success", data={"tags": tags})
+        try:
+            credentials = await get_neo4j_credentials_from_session(request)
+            graph = create_graph_database_connection(credentials)
+            graphDb_data_Access = graphDBdataAccess(graph)
+            tags = await asyncio.to_thread(graphDb_data_Access.get_document_tags, file_name)
+            return create_api_response("Success", data={"tags": tags})
+        except Exception as cred_error:
+            # If credentials not available (not connected yet), return empty list
+            logging.warning(f"Document tags requested before connection: {cred_error}")
+            return create_api_response("Success", data={"tags": []})
     except Exception as e:
         logging.exception("Error getting document tags")
         return create_api_response("Failed", message="获取文档标签失败", error=str(e))
@@ -1699,10 +1719,11 @@ async def get_document_tags(file_name: str):
 
 
 @app.post("/document/{file_name}/tags")
-async def add_tag(file_name: str, tag: str = Form(...)):
+async def add_tag(request: Request, file_name: str, tag: str = Form(...)):
     """给文档添加标签"""
     try:
-        graph = create_graph_database_connection_from_env()
+        credentials = await get_neo4j_credentials(request)
+        graph = create_graph_database_connection(credentials)
         graphDb_data_Access = graphDBdataAccess(graph)
         tags = await asyncio.to_thread(graphDb_data_Access.add_tag_to_document, file_name, tag)
         return create_api_response("Success", data={"tags": tags}, message="标签添加成功")
@@ -1716,10 +1737,11 @@ async def add_tag(file_name: str, tag: str = Form(...)):
 
 
 @app.delete("/document/{file_name}/tags/{tag}")
-async def remove_tag(file_name: str, tag: str):
+async def remove_tag(request: Request, file_name: str, tag: str):
     """删除文档的指定标签"""
     try:
-        graph = create_graph_database_connection_from_env()
+        credentials = await get_neo4j_credentials(request)
+        graph = create_graph_database_connection(credentials)
         graphDb_data_Access = graphDBdataAccess(graph)
         tags = await asyncio.to_thread(graphDb_data_Access.remove_tag_from_document, file_name, tag)
         return create_api_response("Success", data={"tags": tags}, message="标签删除成功")
@@ -1732,12 +1754,14 @@ async def remove_tag(file_name: str, tag: str):
 
 @app.post("/tags/batch")
 async def batch_add_tags(
+    request: Request,
     file_names: str = Form(...),
     tags: str = Form(...)
 ):
     """批量给多个文件打标签"""
     try:
         import json
+        credentials = await get_neo4j_credentials(request)
         file_names_list = json.loads(file_names) if isinstance(file_names, str) else file_names
         tags_list = json.loads(tags) if isinstance(tags, str) else tags
 
@@ -1746,7 +1770,7 @@ async def batch_add_tags(
         if not tags_list or not isinstance(tags_list, list):
             return create_api_response("Failed", message="tags 必须是非空数组")
 
-        graph = create_graph_database_connection_from_env()
+        graph = create_graph_database_connection(credentials)
         graphDb_data_Access = graphDBdataAccess(graph)
         result = await asyncio.to_thread(graphDb_data_Access.batch_add_tags, file_names_list, tags_list)
         return create_api_response("Success", data=result, message="批量添加标签成功")
@@ -1761,12 +1785,14 @@ async def batch_add_tags(
 
 @app.post("/tags/batch_remove")
 async def batch_remove_tags(
+    request: Request,
     file_names: str = Form(...),
     tags: str = Form(...)
 ):
     """批量从多个文件删除标签"""
     try:
         import json
+        credentials = await get_neo4j_credentials(request)
         file_names_list = json.loads(file_names) if isinstance(file_names, str) else file_names
         tags_list = json.loads(tags) if isinstance(tags, str) else tags
 
@@ -1775,7 +1801,7 @@ async def batch_remove_tags(
         if not tags_list or not isinstance(tags_list, list):
             return create_api_response("Failed", message="tags 必须是非空数组")
 
-        graph = create_graph_database_connection_from_env()
+        graph = create_graph_database_connection(credentials)
         graphDb_data_Access = graphDBdataAccess(graph)
         result = await asyncio.to_thread(graphDb_data_Access.batch_remove_tags, file_names_list, tags_list)
         return create_api_response("Success", data=result, message="批量删除标签成功")
@@ -1788,6 +1814,7 @@ async def batch_remove_tags(
 
 @app.post("/document/rename")
 async def rename_document(
+    request: Request,
     old_name: str = Form(...),
     new_name: str = Form(...)
 ):
@@ -1805,7 +1832,8 @@ async def rename_document(
         # 验证文件名安全性
         sanitize_filename(new_name)
 
-        graph = create_graph_database_connection_from_env()
+        credentials = await get_neo4j_credentials(request)
+        graph = create_graph_database_connection(credentials)
         graphDb_data_Access = graphDBdataAccess(graph)
         result = await asyncio.to_thread(graphDb_data_Access.rename_document, old_name, new_name)
         return create_api_response("Success", data={"newFileName": result}, message="重命名成功")

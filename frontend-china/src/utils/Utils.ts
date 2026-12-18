@@ -930,18 +930,27 @@ export const shouldShowTokenTracking = (_email?: string): boolean => {
 export const fetchAndStoreEmbeddingSettings = async (uri: string, email: string) => {
   try {
     const { fetchEmbeddingModelAPI } = await import('../services/FetchEmbeddingModel');
-    const { setEmbeddingConfig } = await import('./EmbeddingConfigUtils');
+    const { getEmbeddingConfig, setEmbeddingConfig } = await import('./EmbeddingConfigUtils');
     const embeddingResponse = await fetchEmbeddingModelAPI({ uri, email });
     if (embeddingResponse?.data?.status === 'Success') {
       const embeddingData = embeddingResponse.data.data;
       if (Array.isArray(embeddingData)) {
         const [provider, model, dimension, allowChange] = embeddingData;
         if (provider && model && dimension != null) {
-          setEmbeddingConfig({
-            provider,
-            model,
-            dimension,
-          });
+          // Only update if frontend doesn't have a custom config yet
+          const currentConfig = getEmbeddingConfig();
+          const hasCustomConfig = currentConfig.model && currentConfig.model !== 'all-MiniLM-L6-v2';
+
+          if (!hasCustomConfig) {
+            setEmbeddingConfig({
+              provider,
+              model,
+              dimension,
+            });
+            console.log('Embedding settings fetched and stored (no custom config):', { provider, model, dimension });
+          } else {
+            console.log('Skipping embedding settings update (user has custom config):', currentConfig.model);
+          }
         }
         if (allowChange != null) {
           localStorage.setItem('allowEmbeddingChange', allowChange.toString());

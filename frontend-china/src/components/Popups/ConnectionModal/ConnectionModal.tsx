@@ -86,17 +86,25 @@ export default function ConnectionModal({
         if (Array.isArray(embeddingData)) {
           const [provider, model, dimension, allowChange] = embeddingData;
           if (provider && model && dimension != null) {
-            setEmbeddingConfig({
-              provider,
-              model,
-              dimension,
-            });
-            console.log('Embedding model configuration fetched and stored:', {
-              provider,
-              model,
-              dimension,
-              allowChange,
-            });
+            // Only update if frontend doesn't have a custom config yet
+            const currentConfig = getEmbeddingConfig();
+            const hasCustomConfig = currentConfig.model && currentConfig.model !== 'all-MiniLM-L6-v2';
+
+            if (!hasCustomConfig) {
+              setEmbeddingConfig({
+                provider,
+                model,
+                dimension,
+              });
+              console.log('Embedding model configuration fetched and stored (no custom config):', {
+                provider,
+                model,
+                dimension,
+                allowChange,
+              });
+            } else {
+              console.log('Skipping embedding config update (user has custom config):', currentConfig.model);
+            }
           }
           if (allowChange != null) {
             localStorage.setItem('allowEmbeddingChange', allowChange.toString());

@@ -158,6 +158,12 @@ const Content: React.FC<ContentProps> = ({
     }
   );
   const childRef = useRef<FileTableHandle>(null);
+  const [selectionVersion, setSelectionVersion] = useState(0);
+
+  // Update selectionVersion when filesData changes to trigger useMemo recalculation
+  useEffect(() => {
+    setSelectionVersion((v) => v + 1);
+  }, [filesData]);
 
   const incrementPage = async () => {
     const nextPage = currentPage + 1;
@@ -703,18 +709,18 @@ const Content: React.FC<ContentProps> = ({
 
   const selectedfileslength = useMemo(
     () => childRef.current?.getSelectedRows().length,
-    [childRef.current?.getSelectedRows()]
+    [childRef.current?.getSelectedRows(), selectionVersion]
   );
 
   const newFilecheck = useMemo(
     () =>
       childRef.current?.getSelectedRows().filter((f) => f.status === 'New' || f.status == 'Ready to Reprocess').length,
-    [childRef.current?.getSelectedRows()]
+    [childRef.current?.getSelectedRows(), selectionVersion]
   );
 
   const completedfileNo = useMemo(
     () => childRef.current?.getSelectedRows().filter((f) => f.status === 'Completed').length,
-    [childRef.current?.getSelectedRows()]
+    [childRef.current?.getSelectedRows(), selectionVersion]
   );
 
   const dropdowncheck = useMemo(

@@ -30,21 +30,31 @@ export function EmbeddingConfigPanel() {
   const [baseUrl, setBaseUrl] = useState('');
   const [error, setError] = useState('');
 
-  const fetchStatuses = useCallback(async () => {
+  const fetchStatuses = useCallback(async (retries = 3) => {
     setLoading(true);
-    try {
-      const statuses = await getEmbeddingModelStatus();
-      setModelStatuses(statuses);
-    } catch (e) {
-      console.error('Failed to fetch model statuses:', e);
-    } finally {
-      setLoading(false);
+    for (let i = 0; i < retries; i++) {
+      try {
+        const statuses = await getEmbeddingModelStatus();
+        setModelStatuses(statuses);
+        setLoading(false);
+        return;
+      } catch (e) {
+        if (i === retries - 1) {
+          console.error('Failed to fetch model statuses after retries:', e);
+          setLoading(false);
+        } else {
+          // Wait before retry (1s, 2s, 4s...)
+          await new Promise(resolve => setTimeout(resolve, 1000 * Math.pow(2, i)));
+        }
+      }
     }
   }, []);
 
   useEffect(() => {
     setCurrent(getEmbeddingConfig());
-    fetchStatuses();
+    // Delay initial fetch to allow backend to initialize
+    const timer = setTimeout(() => fetchStatuses(), 500);
+    return () => clearTimeout(timer);
   }, [fetchStatuses]);
 
   const getStatus = (model: string): EmbeddingModelStatus | undefined => {

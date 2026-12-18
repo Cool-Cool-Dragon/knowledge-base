@@ -72,15 +72,15 @@ async def get_neo4j_credentials(
     token_email = getattr(request.state, "token_email", None)
     decoded_password = _decode_password(password)
 
-    # Store credentials in server-side cache keyed by email
+    # Store credentials in server-side cache keyed by email (or default key if no auth)
     # This allows SSE endpoints to retrieve credentials without relying on session cookies
-    if token_email:
-        _credentials_cache[token_email] = {
-            "uri": uri,
-            "userName": userName,
-            "password": decoded_password,
-            "database": database
-        }
+    cache_key = token_email or "_default_"
+    _credentials_cache[cache_key] = {
+        "uri": uri,
+        "userName": userName,
+        "password": decoded_password,
+        "database": database
+    }
 
     # Fallback to .env when credentials are missing (backendApi mode)
     if not userName or not decoded_password:
@@ -120,7 +120,19 @@ async def get_neo4j_credentials_from_session(
     """
     # Extract email set by auth middleware
     token_email = getattr(request.state, "token_email", None)
-    
+    cache_key = token_email or "_default_"
+
+    # Try to get from cache first
+    if cache_key in _credentials_cache:
+        cached = _credentials_cache[cache_key]
+        return Neo4jCredentials(
+            uri=cached.get("uri"),
+            userName=cached.get("userName"),
+            password=cached.get("password"),
+            database=cached.get("database"),
+            email=token_email
+        )
+
     if not token_email:
         return Neo4jCredentials(
             uri=os.getenv("NEO4J_URI"),

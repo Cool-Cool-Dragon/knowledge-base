@@ -310,6 +310,10 @@ class graphDBdataAccess:
                                                     count(c.embedding) as hasEmbedding
                                 """,session_params={"database":self.graph._database})
 
+        # Coerce to int to avoid string/int comparison issues
+        if db_vector_dimension and len(db_vector_dimension) > 0:
+            db_vector_dimension[0]['vector_dimensions'] = int(db_vector_dimension[0]['vector_dimensions'])
+
         # Use frontend-provided embedding config if available, otherwise fall back to DB/env
         if embedding_provider and embedding_model:
             from src.shared.common_fn import EmbeddingConfig, get_embedding_dimension
@@ -318,9 +322,13 @@ class graphDBdataAccess:
         else:
             embedding_provider, embedding_model, application_dimension, _ = get_user_embedding_model(email, uri)
 
-        # Coerce to int to avoid string/int comparison issues
+        # If database already has a vector index, use its dimension as application_dimension
+        # This ensures consistency with existing data
         if db_vector_dimension and len(db_vector_dimension) > 0:
-            db_vector_dimension[0]['vector_dimensions'] = int(db_vector_dimension[0]['vector_dimensions'])
+            db_dim = db_vector_dimension[0]['vector_dimensions']
+            if db_dim != application_dimension:
+                logging.info(f"Database vector dimension ({db_dim}) differs from config ({application_dimension}), using database dimension")
+                application_dimension = db_dim
 
         gds_status = self.check_gds_version()
         write_access = self.check_account_access(database=database)

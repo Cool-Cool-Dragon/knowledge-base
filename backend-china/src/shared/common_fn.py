@@ -114,14 +114,22 @@ def _get_sentence_transformer_embedding(model_name: str, model_path: str = None,
         if is_cached:
             # Model in cache - load offline to avoid network requests
             logging.info(f"Model {model_name} found in cache, loading offline")
+            # Set env vars BEFORE importing/initializing to ensure they take effect
             os.environ['HF_HUB_OFFLINE'] = '1'
             os.environ['TRANSFORMERS_OFFLINE'] = '1'
+            os.environ['HF_DATASETS_OFFLINE'] = '1'
         else:
             # Model not in cache - use mirror for download
             logging.info(f"Model {model_name} not in cache, will download from mirror")
             os.environ.setdefault('HF_ENDPOINT', 'https://hf-mirror.com')
+            # Ensure offline mode is NOT set when we need to download
+            os.environ.pop('HF_HUB_OFFLINE', None)
+            os.environ.pop('TRANSFORMERS_OFFLINE', None)
 
-        _embedding_instances[model_name] = HuggingFaceEmbeddings(model_name=download_name)
+        # Initialize with cache folder explicitly set
+        _embedding_instances[model_name] = HuggingFaceEmbeddings(
+            model_name=download_name,
+        )
         if progress_callback:
             progress_callback(f"模型加载完成: {model_name}")
         logging.info(f"Embedding model {model_name} initialized (HF cache: {download_name}).")

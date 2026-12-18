@@ -212,7 +212,10 @@ def get_gds_driver(uri, username, password, database):
 def create_community_graph_projection(gds, project_name=COMMUNITY_PROJECTION_NAME, node_projection=NODE_PROJECTION):
     try:
         existing_projects = gds.graph.list()
-        project_exists = existing_projects["graphName"].str.contains(project_name, regex=False).any()
+        if hasattr(existing_projects, "columns"):
+            project_exists = existing_projects["graphName"].str.contains(project_name, regex=False).any()
+        else:
+            project_exists = any(project_name in str(p.get("graphName", p) if isinstance(p, dict) else p) for p in existing_projects)
         
         if project_exists:
             logging.info(f"Projection '{project_name}' already exists. Dropping it.")
@@ -234,11 +237,11 @@ def write_communities(gds, graph_project, project_name=COMMUNITY_PROJECTION_NAME
         logging.info(f"Writing communities to the graph project '{project_name}'.")
         gds.leiden.write(
             graph_project,
-            writeProperty=project_name,
-            includeIntermediateCommunities=True,
-            relationshipWeightProperty="weight",
-            maxLevels=MAX_COMMUNITY_LEVELS,
-            minCommunitySize=MIN_COMMUNITY_SIZE,
+            write_property=project_name,
+            include_intermediate_communities=True,
+            relationship_weight_property="weight",
+            max_levels=MAX_COMMUNITY_LEVELS,
+            min_community_size=MIN_COMMUNITY_SIZE,
         )
         logging.info("Communities written successfully.")
         return True
